@@ -227,6 +227,7 @@
         + '<span class="sum-lp">'+usd(it.lineTotal)+'</span></div>';
     }).join("");
     var rows = '<div class="sum-row"><span>Subtotal</span><span class="v">'+usd(o.subtotal)+'</span></div>';
+    if(o.descTransfer>0.004) rows += '<div class="sum-row"><span>Descuento por transferencia'+(TARJ?' ('+TARJ.comision+' %)':'')+'</span><span class="v" style="color:var(--ok)">− '+usd(o.descTransfer)+'</span></div>';
     if(o.descuento>0) rows += '<div class="sum-row"><span>Descuento'+(o.cuponCodigo?" ("+esc(o.cuponCodigo)+")":"")+'</span><span class="v" style="color:var(--ok)">− '+usd(o.descuento)+'</span></div>';
     rows += '<div class="sum-row"><span>Envío</span><span class="v">'+(o.envioIntl?'A cotizar':'Coordinado')+'</span></div>';
     var grand = '<div class="sum-grand"><span class="lb">'+(o.parcial?"Anticipo hoy":"Total a pagar")+'</span><span class="amt"><b>'+usd(o.ahora)+'</b><small>≈ '+nio(cordobas(o.ahora))+'</small></span></div>';
@@ -409,7 +410,11 @@
         + '<button type="button" class="tile'+(metodo==="transferencia"?" sel":"")+'" data-m="transferencia"><b>Transferencia bancaria</b><small>'+usd(tr)+(pct>0?' · ahorra '+pct+' %':'')+'</small></button>'
         + '<button type="button" class="tile'+(metodo==="tarjeta"?" sel":"")+'" data-m="tarjeta"><b>Tarjeta de crédito o débito</b><small>'+usd(ta)+' · '+esc(TARJ.marcas)+' (no '+esc(TARJ.noAcepta)+')</small></button></div>';
     }
-    function sumOpts(){ var t=calc(); return { items:t.items, subtotal:t.subtotal, descuento:t.descuento, cuponCodigo:t.descLabel, total:t.total, ahora:t.ahora, parcial:pago==="50", fijo:conAnticipoFijo(t.items), envioDias:diasEnvio(envioFlag,pend), envioFlag:envioFlag, prep:prepPend(pend), demora:demoraPend(pend), envioIntl:intlFlag }; }
+    function sumOpts(){ var t=calc();
+      // Transferencia: se muestra el precio de lista y el descuento aparte (no un precio "más bajo" a secas).
+      var lista=null; if(TARJ && metodo==="transferencia"){ var antes=metodo; metodo="tarjeta"; lista=calc(); metodo=antes; }
+      return { items:lista?lista.items:t.items, subtotal:lista?lista.subtotal:t.subtotal, descTransfer:lista?Math.round((lista.subtotal-t.subtotal)*100)/100:0, descuento:t.descuento, cuponCodigo:t.descLabel, total:t.total, ahora:t.ahora, parcial:pago==="50", fijo:conAnticipoFijo(t.items), envioDias:diasEnvio(envioFlag,pend), envioFlag:envioFlag, prep:prepPend(pend), demora:demoraPend(pend), envioIntl:intlFlag };
+    }
     function pintarResumen(){ var s=$("resumen"); if(s) s.innerHTML=resumenHTML(sumOpts()); }
 
     // Meta Pixel: entró al paso 1 del checkout (empezó a comprar).
@@ -643,7 +648,13 @@
     else { var pr=mejorPromo(bruto, totalCant); if(pr){ desc=descFuente(pr.tipo, pr.valor, bruto); descLabel="Promo: "+pr.nombre; } }
     var total=Math.max(0,Math.round((bruto-desc)*100)/100);
     var ahora = pago==="50"?anticipoTotal(sumItems,total,bruto):total;
-    var sumHTML=resumenHTML({ items:sumItems, subtotal:bruto, descuento:desc, cuponCodigo:descLabel, total:total, ahora:ahora, parcial:pago==="50", fijo:conAnticipoFijo(sumItems), envioIntl: !!(ct.pais && ct.pais!=="Nicaragua"), demora:demoraPend(pend) });
+    // Transferencia: productos y subtotal con el precio de lista + la línea del descuento.
+    var listaItems=sumItems, listaBruto=bruto;
+    if(TARJ && metodo==="transferencia"){
+      listaBruto=0; listaItems=sumItems.map(function(it, i){ var o=esCarrito?pend.items[i]:pend.producto, c=Number(it.cantidad)||1, fj=Number(o.anticipo)>0; var lp=tj(esCarrito?o.precioUnitario:o.precio,"tarjeta")*c+tj(recargoDe(esCarrito?o.envio:pend.opts.envio,c,fj),"tarjeta"); listaBruto+=lp; return Object.assign({}, it, { lineTotal:lp }); });
+      listaBruto=Math.round(listaBruto*100)/100;
+    }
+    var sumHTML=resumenHTML({ items:listaItems, subtotal:listaBruto, descTransfer:Math.round((listaBruto-bruto)*100)/100, descuento:desc, cuponCodigo:descLabel, total:total, ahora:ahora, parcial:pago==="50", fijo:conAnticipoFijo(sumItems), envioIntl: !!(ct.pais && ct.pais!=="Nicaragua"), demora:demoraPend(pend) });
 
     if(metodo==="tarjeta"){ renderTarjetaPreorden(pend, ahora, sumHTML); return; }
     $("ck").innerHTML='<div class="grid"><div class="col-main">'
