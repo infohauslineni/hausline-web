@@ -187,13 +187,13 @@
   function tj(v, metodo){ return (metodo==="tarjeta" && typeof precioTarjeta==="function") ? precioTarjeta(v) : (Number(v)||0); }
   function metodoExtra(ct){ return (ct && ct.metodo==="tarjeta") ? { p_metodo:"tarjeta" } : {}; }
   function waTarjeta(codigo, monto, nombre){
-    return "https://wa.me/"+WA+"?text="+encodeURIComponent("Hola"+(nombre?", soy "+nombre:"")+". Quiero pagar con tarjeta mi pedido "+codigo+" por "+usd(monto)+". ¿Me envía el link de pago, por favor?");
+    return "https://wa.me/"+WA+"?text="+encodeURIComponent("Hola"+(nombre?", soy "+nombre:"")+". Quiero pagar con tarjeta mi pedido "+codigo+" por "+usd(monto)+" ("+nio(cordobas(monto))+"). ¿Me envía el link de pago, por favor?");
   }
   function panelTarjetaHTML(monto){
     var marcas = TARJ ? TARJ.marcas : "Visa o Mastercard", no = TARJ ? TARJ.noAcepta : "American Express";
     return '<div class="panel rv"><h1 class="panel-h">Pago con tarjeta</h1>'
       + '<p class="panel-sub">Le enviamos un <b>link de pago seguro</b> por WhatsApp para pagar con su tarjeta de crédito o débito.</p>'
-      + '<div class="kv"><span class="kv-k">Monto a pagar</span><span class="kv-v mono">'+usd(monto)+'</span></div>'
+      + '<div class="kv"><span class="kv-k">Monto a pagar</span><span class="kv-v mono">'+usd(monto)+' · '+nio(cordobas(monto))+'</span></div>'
       + '<div class="kv"><span class="kv-k">Tarjetas</span><span class="kv-v">'+esc(marcas)+' · crédito o débito</span></div>'
       + '<div class="note" style="margin-top:12px">No aceptamos <b>'+esc(no)+'</b>.</div></div>';
   }
