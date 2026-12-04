@@ -70,6 +70,8 @@ const banners = [
 // Mensajes de la banda infinita. Edítalos libremente.
 const mensajesBanda = [
   "HAUSLINE · King of Shoes",
+  "Pague con transferencia y obtenga 10 % de descuento",
+  "Tarjeta de crédito o débito: Visa o Mastercard",
   "Envíos a toda Nicaragua",
   "Pedidos bajo encargo",
   "Nuevos productos disponibles",

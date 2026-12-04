@@ -39,11 +39,14 @@ function precioNIO(usd){
 // Pocket cobra su comisión sobre lo que paga el cliente y el link de pago se hace A MANO.
 // Por eso los precios guardados en el catálogo son el precio con TRANSFERENCIA, y el precio
 // con tarjeta (el que se muestra en grande) lleva la comisión encima:
-//   precio ÷ (1 − comisión), redondeado hacia arriba al dólar  → $100 con 7.5 % = $109.
+//   precio ÷ (1 − 10 %), redondeado hacia arriba al dólar  → $100 = $112 con tarjeta.
+// Con transferencia el cliente tiene 10 % de descuento sobre ese precio y paga el precio del
+// catálogo ($100). Pocket cobra 7.5 %: con tarjeta al negocio le queda un poco más (~$103.60).
+// `comision` = el % de descuento por transferencia (2026-12-03: el dueño pidió 10 % redondo).
 // Así el negocio siempre recibe su precio completo. Espejo de public.precio_metodo (la base
 // es la que manda al crear el pedido). Para cambiar la comisión: aquí Y en
 // configuracion.pago_tarjeta.comision (Supabase).
-const HAUSLINE_TARJETA = { activo:true, comision:7.5, marcas:"Visa o Mastercard", noAcepta:"American Express" };
+const HAUSLINE_TARJETA = { activo:true, comision:10, marcas:"Visa o Mastercard", noAcepta:"American Express" };
 
 // Precio con tarjeta de un precio con transferencia (redondea primero a centavos: 92.50 → 100, no 101).
 function precioTarjeta(usd){

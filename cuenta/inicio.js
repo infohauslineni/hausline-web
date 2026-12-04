@@ -75,9 +75,9 @@
     var r = v.replace(/^\.?\//, "");
     return /^imgP\//.test(r) ? "/" + r.replace(/^imgP\//, "imgM/").replace(/\.[^./]+$/, ".webp") : C.img(v);
   }
-  // Precio con tarjeta (Pocket, 7.5 % encima, redondeado al dólar). Estas páginas no cargan
+  // Precio con tarjeta (10 % encima (el descuento por transferencia), redondeado al dólar). Estas páginas no cargan
   // config.js: si no está precioTarjeta, se calcula igual que en config.js.
-  function tarjeta(v) { var n = Number(v) || 0; if (typeof precioTarjeta === "function") return precioTarjeta(n); return n > 0 ? Math.ceil(Math.round(n / 0.925 * 100) / 100) : 0; }
+  function tarjeta(v) { var n = Number(v) || 0; if (typeof precioTarjeta === "function") return precioTarjeta(n); return n > 0 ? Math.ceil(Math.round(n / 0.9 * 100) / 100) : 0; }
   function monto(v) { return "$" + Number(v || 0).toLocaleString("en-US"); }
   async function cargarVitrina() {
     if (vitrinaHtml !== null) return vitrinaHtml;

@@ -149,10 +149,11 @@ function esc(texto){
 // Precio con tarjeta (Pocket) y la línea "con transferencia" que va debajo. Los precios del
 // catálogo son el precio con TRANSFERENCIA; el que se muestra en grande es con tarjeta.
 function conTarjeta(v){ return typeof precioTarjeta === "function" ? precioTarjeta(v) : Number(v) || 0; }
-function lineaTransferencia(v){
-  if(typeof precioTarjeta !== "function" || conTarjeta(v) <= (Number(v) || 0)) return "";
-  const pct = typeof ahorroTransferenciaPct === "function" ? ahorroTransferenciaPct(v) : 0;
-  return `<span class="precio-transfer">${formatoPrecio(v)} con transferencia${pct ? ` <b>-${pct}%</b>` : ""}</span>`;
+// Aviso general del descuento por transferencia (sin precio): va en la página del producto y en
+// el carrito. En las tarjetas de producto no va nada (solo el precio).
+function avisoTransferencia(){
+  if(typeof HAUSLINE_TARJETA === "undefined" || !HAUSLINE_TARJETA.activo) return "";
+  return `<span class="precio-transfer">Pagando con transferencia: ${HAUSLINE_TARJETA.comision} % de descuento</span>`;
 }
 
 function formatoPrecio(valor){
@@ -250,8 +251,8 @@ function crearCard(producto, modoInmediata){
     ? `<span class="precio-consultar">Cotiza el precio</span>`
     : oferta
     ? `<span class="precio-actual">${formatoPrecio(conTarjeta(precio))}</span>
-       <span class="precio-antes">${formatoPrecio(conTarjeta(precioBase(producto, inmediata)))}</span>${lineaTransferencia(precio)}`
-    : `<span class="precio-actual">${formatoPrecio(conTarjeta(precio))}</span>${lineaTransferencia(precio)}`;
+       <span class="precio-antes">${formatoPrecio(conTarjeta(precioBase(producto, inmediata)))}</span>`
+    : `<span class="precio-actual">${formatoPrecio(conTarjeta(precio))}</span>`;
 
   // Solo en el apartado de entrega inmediata se listan las tallas en stock.
   let tallasHtml = "";
@@ -1103,7 +1104,7 @@ function pintarPrecioModal(producto, enOferta){
        <span class="antes">${formatoPrecio(conTarjeta(precioBase(producto, modoInmediataActual)) + conTarjeta(recargo))}</span>
        <span class="desc">-${porcentajeDescuento(producto)}%</span>`
     : `<span class="actual">${formatoPrecio(conTarjeta(precio) + conTarjeta(recargo))}</span>`)
-    + lineaTransferencia(total);
+    + avisoTransferencia();
 }
 
 // Texto del abono en el producto: si tiene "Apartar con $X" (panel) se aparta con ese monto;
@@ -2503,7 +2504,7 @@ function renderCarrito(){
   }).join("");
 
   // Total con tarjeta y, debajo, cuánto queda pagando con transferencia.
-  $("#carritoTotal").innerHTML = formatoPrecio(totalCarritoTarjeta()) + lineaTransferencia(totalCarrito()).replace("precio-transfer", "precio-transfer en-total");
+  $("#carritoTotal").innerHTML = formatoPrecio(totalCarritoTarjeta()) + avisoTransferencia().replace("precio-transfer", "precio-transfer en-total");
 
   // La nota del abono se adapta a lo que haya en el carrito.
   const hayEncargo = items.some(i => !i.entregaInmediata);
