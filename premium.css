@@ -332,6 +332,9 @@ section[aria-labelledby="tit-populares"], #seccionTendencias{ display:none !impo
 .modal-precio{ flex-wrap:wrap; }
 .modal-precio .precio-transfer{ margin-top:6px; font-size:13.5px; }
 #carritoTotal{ text-align:right; }
+/* Franja de arriba: descuento por transferencia. */
+.promo-strip{ display:flex; align-items:center; justify-content:center; gap:8px; background:#141110; color:#F4F1EB; text-align:center; padding:9px 16px; font-size:12.5px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; }
+.promo-strip b{ color:#F2D58A; font-weight:700; }
 /* Botón "Pagar con tarjeta" del producto: debajo del de transferencia, mismo ancho. */
 .btn-tarjeta{ display:flex; width:100%; align-items:center; justify-content:center; gap:10px; min-height:52px; margin-top:10px; border:1.5px solid var(--texto, #171310); border-radius:14px; background:transparent; color:var(--texto, #171310); font-size:13px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; cursor:pointer; transition:background .15s, color .15s; }
 .btn-tarjeta:hover{ background:var(--texto, #171310); color:#fff; }

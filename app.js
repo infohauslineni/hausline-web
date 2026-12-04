@@ -3198,8 +3198,19 @@ function pedirScript(archivo, listo){
   document.head.appendChild(s);
 }
 
+// Franja negra de arriba (todas las páginas de la tienda): el descuento por pagar con
+// transferencia. Reemplaza la franja de Navidad.
+function renderFranjaPromo(){
+  if(document.querySelector(".promo-strip") || typeof HAUSLINE_TARJETA === "undefined" || !HAUSLINE_TARJETA.activo) return;
+  const div = document.createElement("div");
+  div.className = "promo-strip"; div.setAttribute("role", "note");
+  div.innerHTML = `<b>${HAUSLINE_TARJETA.comision}% OFF</b> al pagar con transferencia`;
+  document.body.insertBefore(div, document.body.firstChild);
+}
+
 function iniciar(){
   $("#anioActual").textContent = new Date().getFullYear();
+  renderFranjaPromo();
 
   renderBanda();
   renderBanners();

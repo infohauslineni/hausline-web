@@ -227,7 +227,7 @@
         + '<span class="sum-lp">'+usd(it.lineTotal)+'</span></div>';
     }).join("");
     var rows = '<div class="sum-row"><span>Subtotal</span><span class="v">'+usd(o.subtotal)+'</span></div>';
-    if(o.descTransfer>0.004) rows += '<div class="sum-row"><span>Descuento por transferencia'+(TARJ?' ('+TARJ.comision+' %)':'')+'</span><span class="v" style="color:var(--ok)">− '+usd(o.descTransfer)+'</span></div>';
+    if(o.descTransfer>0.004) rows += '<div class="sum-row"><span>Descuento</span><span class="v" style="color:var(--ok)">− '+usd(o.descTransfer)+'</span></div>';
     if(o.descuento>0) rows += '<div class="sum-row"><span>Descuento'+(o.cuponCodigo?" ("+esc(o.cuponCodigo)+")":"")+'</span><span class="v" style="color:var(--ok)">− '+usd(o.descuento)+'</span></div>';
     rows += '<div class="sum-row"><span>Envío</span><span class="v">'+(o.envioIntl?'A cotizar':'Coordinado')+'</span></div>';
     var grand = '<div class="sum-grand"><span class="lb">'+(o.parcial?"Anticipo hoy":"Total a pagar")+'</span><span class="amt"><b>'+usd(o.ahora)+'</b><small>≈ '+nio(cordobas(o.ahora))+'</small></span></div>';

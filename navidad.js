@@ -121,7 +121,7 @@
     return true;
   }
 
-  function arrancar(){ franja(); portada(); if(!enganchar()) setTimeout(enganchar, 800); }
+  function arrancar(){ portada(); if(!enganchar()) setTimeout(enganchar, 800); }
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar);
   else arrancar();
 })();
