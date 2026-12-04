@@ -377,7 +377,9 @@
     var esCarrito=pend.tipo==="carrito";
     var pago="total", cupon=null;
     // Cómo va a pagar: transferencia (precio del catálogo) o tarjeta (con la comisión de Pocket).
-    var metodo=(TARJ && pend.contacto && pend.contacto.metodo==="tarjeta") ? "tarjeta" : "transferencia";
+    var metodo=(TARJ && ((pend.contacto && pend.contacto.metodo==="tarjeta") || (!pend.contacto && pend.metodo==="tarjeta"))) ? "tarjeta" : "transferencia";
+    // Eligió la forma de pago en el producto: se muestra fija (con "Cambiar"), sin las dos opciones.
+    var metodoFijo=!!(TARJ && pend.metodo);
     var cant=esCarrito?1:Math.max(1,parseInt(pend.opts.cantidad,10)||1);
     // Productos con "Apartar con $X" (panel): SOLO se apartan con ese monto (sin pagar todo ni 50 %)
     // y van con envío estándar (sin recargo de rápido).
@@ -453,7 +455,8 @@
       +   '</div>'
       +   '<div class="panel rv">'
       +     '<h2 class="panel-h">Forma de pago</h2>'
-      +     (TARJ ? '<div data-metodos-box>'+metodoTilesHTML()+'</div><p class="panel-sub" style="margin-top:10px">Con tarjeta le enviamos un link de pago por WhatsApp. Con transferencia ve las cuentas en el siguiente paso.</p>'
+      +     (TARJ ? (metodoFijo ? '<div data-metodo-fijo class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><span><b>'+(metodo==="tarjeta"?"Pago con tarjeta":"Pago con transferencia")+'</b><br><small>'+(metodo==="tarjeta"?esc(TARJ.marcas)+' · le enviamos el link de pago por WhatsApp':'En el siguiente paso ve las cuentas bancarias')+'</small></span><button type="button" class="cup-ap" data-cambiar-metodo>Cambiar</button></div>' : '')
+              + '<div data-metodos-box'+(metodoFijo?' hidden':'')+'>'+metodoTilesHTML()+'</div>'+(metodoFijo?'':'<p class="panel-sub" style="margin-top:10px">Con tarjeta le enviamos un link de pago por WhatsApp. Con transferencia ve las cuentas en el siguiente paso.</p>')
               : '<p class="panel-sub">Pago por transferencia. En el siguiente paso ve las cuentas.</p>')
       +     (inmediataPend(pend)
               // Entrega inmediata: ya está en Nicaragua, se paga completo (no hay apartado del 50%).
@@ -510,6 +513,7 @@
     }
     function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .tile").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); refrescarMetodo(); }); }); }
     wireMetodo();
+    { var cm=$("ck").querySelector("[data-cambiar-metodo]"); if(cm) cm.addEventListener("click", function(){ var f=$("ck").querySelector("[data-metodo-fijo]"); if(f) f.hidden=true; var bx=$("ck").querySelector("[data-metodos-box]"); if(bx) bx.hidden=false; }); }
     $("ck").querySelectorAll("[data-pago] .tile").forEach(function(b){ b.addEventListener("click", function(){ pago=b.getAttribute("data-p"); $("ck").querySelectorAll("[data-pago] .tile").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); refrescarMetodo(); }); });
     function wireCupon(){
       var box=$("ck").querySelector("[data-cupon]"); if(!box) return;
@@ -1072,6 +1076,8 @@
   var _qs = new URLSearchParams(location.search);
   if(_qs.get("inmediata")){
     var _cod = String(_qs.get("inmediata")).trim().toUpperCase(), _talla = String(_qs.get("talla") || "").trim();
+    var _metodo = _qs.get("metodo") === "tarjeta" ? "tarjeta" : (_qs.get("metodo") === "transferencia" ? "transferencia" : null);
+    var _cant = Math.min(20, Math.max(1, parseInt(_qs.get("cantidad"), 10) || 1));
     estado("Preparando su compra…", "Un momento, estamos cargando el producto.");
     var CAT_URL = "https://xgdijumnmaqfirmckugw.supabase.co", CAT_KEY = "sb_publishable_NwpQth6G3qhpvtnRan3Xfg_8EqPM4Pw";
     fetch(CAT_URL + "/rest/v1/catalogo_web?select=codigo,datos&codigo=eq." + encodeURIComponent(_cod), { headers: { apikey: CAT_KEY, Authorization: "Bearer " + CAT_KEY } })
@@ -1097,7 +1103,8 @@
         sessionStorage.setItem("hausline_encargo", JSON.stringify({
           tipo: "producto",
           producto: { codigo: _cod, nombre: d.nombre || _cod, marca: d.marca || "", imagen: img, precio: precio, cotizar: false, demora: null, prep: null },
-          opts: { talla: _talla, color: "", cantidad: 1, envio: "estandar", precio: precio, inmediata: true }
+          opts: { talla: _talla, color: "", cantidad: _cant, envio: "estandar", precio: precio, inmediata: true },
+          metodo: _metodo
         }));
         location.replace("/checkout/?paso=info");
       })

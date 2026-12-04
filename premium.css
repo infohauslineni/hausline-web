@@ -332,4 +332,9 @@ section[aria-labelledby="tit-populares"], #seccionTendencias{ display:none !impo
 .modal-precio{ flex-wrap:wrap; }
 .modal-precio .precio-transfer{ margin-top:6px; font-size:13.5px; }
 #carritoTotal{ text-align:right; }
+/* Botón "Pagar con tarjeta" del producto: debajo del de transferencia, mismo ancho. */
+.btn-tarjeta{ display:flex; width:100%; align-items:center; justify-content:center; gap:10px; min-height:52px; margin-top:10px; border:1.5px solid var(--texto, #171310); border-radius:14px; background:transparent; color:var(--texto, #171310); font-size:13px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; cursor:pointer; transition:background .15s, color .15s; }
+.btn-tarjeta:hover{ background:var(--texto, #171310); color:#fff; }
+.btn-tarjeta svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; }
+.btn-tarjeta[hidden]{ display:none; }
 #carritoTotal .precio-transfer{ font-size:12px; font-weight:500; }

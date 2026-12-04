@@ -605,7 +605,9 @@
         producto:{ codigo:producto.codigo, anticipo:(Number(producto.anticipo)>0?Number(producto.anticipo):null), nombre:_n, marca:_m, imagen:_img, precio:_p, cotizar:_cot, demora:(typeof demoraDe==="function" ? demoraDe(producto) : null), prep:(typeof preparacionDe==="function" ? preparacionDe(producto) : null) },
         opts:{ talla:opts.talla||"", color:opts.color||"", cantidad:Math.max(1,parseInt(opts.cantidad,10)||1), envio:(Number(producto.anticipo)>0?"estandar":(opts.envio||"estandar")), precio:_p,
                // "En camino": la entrega es la de la compra que ya viene (no 20 a 25 días).
-               enCamino:!!opts.enCamino, llegada:opts.llegada||null }
+               enCamino:!!opts.enCamino, llegada:opts.llegada||null },
+        // Forma de pago elegida en el producto (botón transferencia / tarjeta).
+        metodo: opts.metodo==="tarjeta" ? "tarjeta" : (opts.metodo==="transferencia" ? "transferencia" : null)
       }));
     }catch(e){}
     location.href = "/checkout/?paso=info";

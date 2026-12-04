@@ -1855,7 +1855,15 @@ function abrirProducto(codigo, modoInmediata, sinHistorial){
   // no tiene sentido pagar/agregar algo sin precio, así que solo se cotiza.
   const btnWa = $("#btnWhatsappProducto");
   if(btnWa && btnWa.lastChild){
-    btnWa.lastChild.textContent = cotizar ? " Cotizar" : (modoEnCaminoActual || soloApartar(producto)) ? " Apartar " + textoApartar(producto) : " Comprar";
+    const apartar = modoEnCaminoActual || soloApartar(producto);
+    // Dos formas de pago: el botón principal es transferencia y el de abajo tarjeta (Pocket).
+    const conTarjetaOk = typeof HAUSLINE_TARJETA !== "undefined" && HAUSLINE_TARJETA.activo;
+    btnWa.lastChild.textContent = cotizar ? " Cotizar" : apartar ? " Apartar con transferencia" : conTarjetaOk ? " Pagar con transferencia" : " Comprar";
+    const btnTj = $("#btnPagarTarjeta");
+    if(btnTj){
+      btnTj.hidden = cotizar || !conTarjetaOk;
+      const tx = btnTj.querySelector("span"); if(tx) tx.textContent = apartar ? "Apartar con tarjeta" : "Pagar con tarjeta";
+    }
   }
   const btnCart = $("#btnAgregarCarrito");
   if(btnCart) btnCart.hidden = cotizar || soloApartar(producto);
@@ -2376,8 +2384,9 @@ function itemDesdeProducto(){
 }
 
 // Mensaje de WhatsApp para un solo producto (botón individual).
-function pedirProductoWhatsApp(){
+function pedirProductoWhatsApp(metodoPago){
   if(!productoActual) return;
+  const formaPago = metodoPago === "tarjeta" ? "tarjeta" : "transferencia";
 
   // Producto "a consultar": se pide el precio, sin exigir talla ni abono.
   if(necesitaCotizar(productoActual)){
@@ -2398,7 +2407,16 @@ function pedirProductoWhatsApp(){
   // (con datos del cliente + cuentas de pago). La entrega inmediata sigue por WhatsApp.
   if(!modoInmediataActual && typeof abrirEncargo==="function"){
     abrirEncargo(productoActual, { talla: tallaSeleccionada, color: colorSeleccionado, cantidad: cantidadSeleccionada, envio: modoEnCaminoActual ? "estandar" : envioSeleccionado,
-      enCamino: modoEnCaminoActual, llegada: modoEnCaminoActual ? (llegadasEnCamino[productoActual.codigo] || null) : null });
+      enCamino: modoEnCaminoActual, llegada: modoEnCaminoActual ? (llegadasEnCamino[productoActual.codigo] || null) : null, metodo: formaPago });
+    return;
+  }
+
+  // ENTREGA INMEDIATA: también al checkout (el mismo del link de pago del panel: toma el precio
+  // de Entrega inmediata del catálogo), con la forma de pago elegida.
+  if(modoInmediataActual){
+    location.href = "/checkout/?inmediata=" + encodeURIComponent(productoActual.codigo)
+      + (tallaSeleccionada ? "&talla=" + encodeURIComponent(tallaSeleccionada) : "")
+      + "&cantidad=" + encodeURIComponent(cantidadSeleccionada || 1) + "&metodo=" + formaPago;
     return;
   }
 
@@ -2951,7 +2969,8 @@ $("#btnAgregarCarrito").addEventListener("click", () => {
 });
 
 // Encargar por WhatsApp (producto individual)
-$("#btnWhatsappProducto").addEventListener("click", pedirProductoWhatsApp);
+$("#btnWhatsappProducto").addEventListener("click", () => pedirProductoWhatsApp("transferencia"));
+{ const b = $("#btnPagarTarjeta"); if(b) b.addEventListener("click", () => pedirProductoWhatsApp("tarjeta")); }
 
 // Favorito en el modal
 $("#btnFavModal").addEventListener("click", () => {
