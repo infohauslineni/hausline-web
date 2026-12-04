@@ -334,12 +334,12 @@ section[aria-labelledby="tit-populares"], #seccionTendencias{ display:none !impo
 #carritoTotal{ text-align:right; }
 /* Carrito: promo por cantidad (3 o más productos = 10% OFF). */
 .carrito-promo{ margin:0 0 12px; padding:0; border:0; background:none; font-size:12.5px; line-height:1.4; color:#3d3a35; }
-.carrito-promo .cp-txt{ margin:0 0 7px; }
-.carrito-promo .cp-barra{ height:8px; border-radius:999px; background:#ece6da; overflow:hidden; }
-.carrito-promo .cp-barra span{ display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#c9a24a,#e2c27a); transition:width .5s ease; }
-.carrito-promo .cp-pie{ display:flex; justify-content:space-between; margin:5px 0 0; font-size:11px; color:#8a8378; letter-spacing:.02em; }
+.carrito-promo .cpr-txt{ margin:0 0 7px; }
+.carrito-promo .cpr-barra{ height:8px; border-radius:999px; background:#ece6da; overflow:hidden; }
+.carrito-promo .cpr-barra span{ display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#c9a24a,#e2c27a); transition:width .5s ease; }
+.carrito-promo .cpr-pie{ display:flex; justify-content:space-between; margin:5px 0 0; font-size:11px; color:#8a8378; letter-spacing:.02em; }
 .carrito-promo.activa{ color:#155e36; }
-.carrito-promo.activa .cp-barra span{ background:linear-gradient(90deg,#2f9e62,#4cc283); }
+.carrito-promo.activa .cpr-barra span{ background:linear-gradient(90deg,#2f9e62,#4cc283); }
 .carrito-promo b{ font-weight:700; }
 #carritoTotal .total-antes{ font-size:.8em; font-weight:500; color:#9c958a; margin-right:4px; }
 /* Franja de arriba: descuento por transferencia. */
