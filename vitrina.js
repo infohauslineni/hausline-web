@@ -22,15 +22,16 @@
         var pa = (a.entregaInmediata ? 2 : 0) + (ofertaVigente(a) ? 1 : 0), pb = (b.entregaInmediata ? 2 : 0) + (ofertaVigente(b) ? 1 : 0);
         return pb - pa || (b.orden || 0) - (a.orden || 0);
       });
-      var precios = lista.map(function(p){ return precioVigente(p, false); }).filter(function(n){ return n > 0; });
+      // Precios con tarjeta (Pocket), como en el resto de la tienda.
+      var precios = lista.map(function(p){ return (typeof precioTarjeta === "function" ? precioTarjeta(precioVigente(p, false)) : precioVigente(p, false)); }).filter(function(n){ return n > 0; });
       return { nombre: m.nombre, total: lista.length, desde: precios.length ? Math.min.apply(null, precios) : 0, productos: lista, portada: lista[0].imagen };
     }).filter(Boolean).slice(0, max);
   }
 
   function precioHtml(p){
-    var actual = precioVigente(p, false);
+    var actual = (typeof precioTarjeta === "function" ? precioTarjeta(precioVigente(p, false)) : precioVigente(p, false));
     return ofertaVigente(p)
-      ? '<span class="vt-precio"><b>' + formatoPrecio(actual) + '</b><s>' + formatoPrecio(p.precio) + '</s></span>'
+      ? '<span class="vt-precio"><b>' + formatoPrecio(actual) + '</b><s>' + formatoPrecio((typeof precioTarjeta === "function" ? precioTarjeta(p.precio) : p.precio)) + '</s></span>'
       : '<span class="vt-precio"><b>' + formatoPrecio(actual) + '</b></span>';
   }
 

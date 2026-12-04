@@ -35,6 +35,28 @@ function precioNIO(usd){
   return "C$" + cordobasCerrados(usd).toLocaleString("en-US");
 }
 
+// ---------- PAGO CON TARJETA (Pocket) ----------
+// Pocket cobra su comisión sobre lo que paga el cliente y el link de pago se hace A MANO.
+// Por eso los precios guardados en el catálogo son el precio con TRANSFERENCIA, y el precio
+// con tarjeta (el que se muestra en grande) lleva la comisión encima:
+//   precio ÷ (1 − comisión), redondeado hacia arriba al dólar  → $100 con 7.5 % = $109.
+// Así el negocio siempre recibe su precio completo. Espejo de public.precio_metodo (la base
+// es la que manda al crear el pedido). Para cambiar la comisión: aquí Y en
+// configuracion.pago_tarjeta.comision (Supabase).
+const HAUSLINE_TARJETA = { activo:true, comision:7.5, marcas:"Visa o Mastercard", noAcepta:"American Express" };
+
+// Precio con tarjeta de un precio con transferencia (redondea primero a centavos: 92.50 → 100, no 101).
+function precioTarjeta(usd){
+  const n = Number(usd) || 0;
+  if(!HAUSLINE_TARJETA.activo || n <= 0) return Math.round(n * 100) / 100;
+  return Math.ceil(Math.round(n / (1 - HAUSLINE_TARJETA.comision / 100) * 100) / 100);
+}
+// Cuánto % ahorra el cliente pagando con transferencia (sobre el precio con tarjeta).
+function ahorroTransferenciaPct(usd){
+  const t = precioTarjeta(usd), n = Number(usd) || 0;
+  return t > 0 && t > n ? Math.round((t - n) / t * 100) : 0;
+}
+
 // ---------- ENVÍO (pedidos por encargo) ----------
 // El cliente elige cómo quiere que llegue su pedido por encargo:
 //   • Estándar → el tiempo normal, sin costo extra.

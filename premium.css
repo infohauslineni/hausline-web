@@ -324,3 +324,12 @@ section[aria-labelledby="tit-populares"], #seccionTendencias{ display:none !impo
 .card .card-tallas{ justify-content:flex-start !important; flex-wrap:nowrap !important; align-items:baseline; width:100%; overflow:hidden; }
 .card .card-tallas .card-talla{ white-space:normal; overflow:visible; font-size:13px !important; font-weight:500 !important; line-height:1.35; }
 .card .card-tallas .card-talla + .card-talla::before{ content:none; }
+
+/* Precio con TARJETA en grande y, debajo, el precio con transferencia (Pocket cobra 7.5 %). */
+.card-precio{ flex-wrap:wrap !important; }
+.precio-transfer{ flex-basis:100%; display:block; margin-top:3px; font-size:11.5px; line-height:1.3; font-weight:500; color:#1E8E4E; letter-spacing:0; }
+.precio-transfer b{ font-weight:700; }
+.modal-precio{ flex-wrap:wrap; }
+.modal-precio .precio-transfer{ margin-top:6px; font-size:13.5px; }
+#carritoTotal{ text-align:right; }
+#carritoTotal .precio-transfer{ font-size:12px; font-weight:500; }

@@ -75,6 +75,9 @@
     var r = v.replace(/^\.?\//, "");
     return /^imgP\//.test(r) ? "/" + r.replace(/^imgP\//, "imgM/").replace(/\.[^./]+$/, ".webp") : C.img(v);
   }
+  // Precio con tarjeta (Pocket, 7.5 % encima, redondeado al dólar). Estas páginas no cargan
+  // config.js: si no está precioTarjeta, se calcula igual que en config.js.
+  function tarjeta(v) { var n = Number(v) || 0; if (typeof precioTarjeta === "function") return precioTarjeta(n); return n > 0 ? Math.ceil(Math.round(n / 0.925 * 100) / 100) : 0; }
   function monto(v) { return "$" + Number(v || 0).toLocaleString("en-US"); }
   async function cargarVitrina() {
     if (vitrinaHtml !== null) return vitrinaHtml;
@@ -92,6 +95,7 @@
         var tag = d.enCamino ? "Llega pronto" : d.entregaInmediata ? "Entrega inmediata" : "Nuevo";
         var tono = d.enCamino ? " es-pronto" : d.entregaInmediata ? " es-inmediata" : "";
         var precio = d.entregaInmediata && Number(d.precioEntregaInmediata) > 0 ? d.precioEntregaInmediata : (Number(d.precioOferta) > 0 ? d.precioOferta : d.precio);
+        precio = tarjeta(precio);
         return '<a class="cta-vitrina-item" href="/p/' + encodeURIComponent(d._codigo) + '/"><span class="cta-vitrina-foto"><span class="cta-vitrina-tag' + tono + '">' + tag + '</span>' +
           '<img src="' + esc(miniatura(d.imagen)) + '" data-orig="' + esc(C.img(d.imagen)) + '" alt="" loading="lazy" decoding="async"></span>' +
           "<small>" + esc(d.marca || "HAUSLINE") + "</small><span>" + esc(d.nombre) + "</span><b>" + monto(precio) + "</b></a>";

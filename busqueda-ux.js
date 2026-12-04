@@ -105,7 +105,7 @@
   function precio(p) {
     try {
       if (typeof formatoPrecio === "function" && typeof precioVigente === "function")
-        return formatoPrecio(precioVigente(p));
+        return formatoPrecio((typeof precioTarjeta === "function" ? precioTarjeta(precioVigente(p)) : precioVigente(p))); // con tarjeta (Pocket), como en las tarjetas
     } catch (e) {}
     return "";
   }

@@ -178,6 +178,32 @@
     $("prog").innerHTML = '<div class="prog">'+step(1,"Información")+line(1)+step(2,"Pago")+line(2)+step(3,"Confirmación")+'</div>';
   }
 
+  // ---- Pago con TARJETA (Pocket) ----
+  // Los precios del catálogo son con TRANSFERENCIA. Con tarjeta cada precio lleva la comisión de
+  // Pocket encima (precioTarjeta, config.js). La base hace el mismo cálculo al crear el pedido
+  // (public.precio_metodo), así que el monto que ve el cliente es el que queda guardado.
+  // Pocket NO es pasarela: el link de pago se hace a mano, por eso el cliente lo pide por WhatsApp.
+  var TARJ = (typeof HAUSLINE_TARJETA!=="undefined" && HAUSLINE_TARJETA && HAUSLINE_TARJETA.activo) ? HAUSLINE_TARJETA : null;
+  function tj(v, metodo){ return (metodo==="tarjeta" && typeof precioTarjeta==="function") ? precioTarjeta(v) : (Number(v)||0); }
+  function metodoExtra(ct){ return (ct && ct.metodo==="tarjeta") ? { p_metodo:"tarjeta" } : {}; }
+  function waTarjeta(codigo, monto, nombre){
+    return "https://wa.me/"+WA+"?text="+encodeURIComponent("Hola"+(nombre?", soy "+nombre:"")+". Quiero pagar con tarjeta mi pedido "+codigo+" por "+usd(monto)+". ¿Me envía el link de pago, por favor?");
+  }
+  function panelTarjetaHTML(monto){
+    var marcas = TARJ ? TARJ.marcas : "Visa o Mastercard", no = TARJ ? TARJ.noAcepta : "American Express";
+    return '<div class="panel rv"><h1 class="panel-h">Pago con tarjeta</h1>'
+      + '<p class="panel-sub">Le enviamos un <b>link de pago seguro</b> por WhatsApp para pagar con su tarjeta de crédito o débito.</p>'
+      + '<div class="kv"><span class="kv-k">Monto a pagar</span><span class="kv-v mono">'+usd(monto)+'</span></div>'
+      + '<div class="kv"><span class="kv-k">Tarjetas</span><span class="kv-v">'+esc(marcas)+' · crédito o débito</span></div>'
+      + '<div class="note" style="margin-top:12px">No aceptamos <b>'+esc(no)+'</b>. Con transferencia bancaria le sale más barato: puede volver a sus datos y cambiar la forma de pago.</div></div>';
+  }
+  function errorTarjeta(e){
+    var m = String((e && e.message) || "");
+    return /PGRST202|Could not find the function|p_metodo/i.test(m)
+      ? "El pago con tarjeta todavía no está disponible. Elija transferencia o escríbanos por WhatsApp."
+      : explicarError(e, "crear").texto;
+  }
+
   // ---- Anticipo al apartar ----
   // Por producto: su monto fijo "Apartar con" (× cantidad, sin pasar del total de la línea) o,
   // si no tiene, el 50 %. Espejo de public.anticipo_linea (la base es la que manda).
@@ -349,6 +375,8 @@
     if(!pend){ estado("No hay un pedido en curso","Elija un producto en la tienda y toque “Encargar” para empezar su compra."); return; }
     var esCarrito=pend.tipo==="carrito";
     var pago="total", cupon=null;
+    // Cómo va a pagar: transferencia (precio del catálogo) o tarjeta (con la comisión de Pocket).
+    var metodo=(TARJ && pend.contacto && pend.contacto.metodo==="tarjeta") ? "tarjeta" : "transferencia";
     var cant=esCarrito?1:Math.max(1,parseInt(pend.opts.cantidad,10)||1);
     // Productos con "Apartar con $X" (panel): SOLO se apartan con ese monto (sin pagar todo ni 50 %)
     // y van con envío estándar (sin recargo de rápido).
@@ -363,8 +391,8 @@
     function descCupon(base){ if(!cupon) return 0; var d=cupon.tipo==="porcentaje"?base*cupon.valor/100:Math.min(cupon.valor,base); return Math.round(d*100)/100; }
     function calc(){
       var bruto=0, items=[];
-      if(esCarrito){ pend.items.forEach(function(it){ var c=Number(it.cantidad)||1; var lp=(Number(it.precioUnitario)||0)*c+recargoDe(it.envio,c,esFijo(it)); bruto+=lp; items.push({nombre:it.nombre,marca:it.marca,talla:it.talla,imagen:it.imagen,cantidad:c,lineTotal:lp,anticipo:it.anticipo}); }); }
-      else { var lp=(Number(pend.producto.precio)||0)*cant+recargoDe(pend.opts.envio,cant,esFijo(pend.producto)); bruto=lp; items.push({nombre:pend.producto.nombre,marca:pend.producto.marca,talla:pend.opts.talla,imagen:pend.producto.imagen,cantidad:cant,lineTotal:lp,anticipo:pend.producto.anticipo}); }
+      if(esCarrito){ pend.items.forEach(function(it){ var c=Number(it.cantidad)||1; var lp=tj(it.precioUnitario,metodo)*c+tj(recargoDe(it.envio,c,esFijo(it)),metodo); bruto+=lp; items.push({nombre:it.nombre,marca:it.marca,talla:it.talla,imagen:it.imagen,cantidad:c,lineTotal:lp,anticipo:(esFijo(it)?tj(it.anticipo,metodo):it.anticipo)}); }); }
+      else { var lp=tj(pend.producto.precio,metodo)*cant+tj(recargoDe(pend.opts.envio,cant,esFijo(pend.producto)),metodo); bruto=lp; items.push({nombre:pend.producto.nombre,marca:pend.producto.marca,talla:pend.opts.talla,imagen:pend.producto.imagen,cantidad:cant,lineTotal:lp,anticipo:(esFijo(pend.producto)?tj(pend.producto.anticipo,metodo):pend.producto.anticipo)}); }
       bruto=Math.round(bruto*100)/100;
       var totalCant=items.reduce(function(n,i){ return n+(Number(i.cantidad)||1); },0);
       // Cupón (si lo escribió) tiene prioridad; si no, la mejor promo automática aplicable.
@@ -373,6 +401,13 @@
       else { var pr=mejorPromo(bruto, totalCant); if(pr){ desc=descFuente(pr.tipo, pr.valor, bruto); descLabel="Promo: "+pr.nombre; } }
       var total=Math.max(0,Math.round((bruto-desc)*100)/100);
       return { items:items, subtotal:bruto, descuento:desc, descLabel:descLabel, total:total, anticipo:anticipoTotal(items,total,bruto), ahora:pago==="50"?anticipoTotal(items,total,bruto):total };
+    }
+    function totalCon(m){ var antes=metodo; metodo=m; var t=calc(); metodo=antes; return pago==="50" ? t.anticipo : t.total; }
+    function metodoTilesHTML(){
+      var tr=totalCon("transferencia"), ta=totalCon("tarjeta"), pct=ta>0 ? Math.round((ta-tr)/ta*100) : 0;
+      return '<p class="label" style="margin:2px 0 8px">¿Cómo va a pagar?</p><div class="tiles" data-metodo>'
+        + '<button type="button" class="tile'+(metodo==="transferencia"?" sel":"")+'" data-m="transferencia"><b>Transferencia bancaria</b><small>'+usd(tr)+(pct>0?' · ahorra '+pct+' %':'')+'</small></button>'
+        + '<button type="button" class="tile'+(metodo==="tarjeta"?" sel":"")+'" data-m="tarjeta"><b>Tarjeta de crédito o débito</b><small>'+usd(ta)+' · '+esc(TARJ.marcas)+' (no '+esc(TARJ.noAcepta)+')</small></button></div>';
     }
     function sumOpts(){ var t=calc(); return { items:t.items, subtotal:t.subtotal, descuento:t.descuento, cuponCodigo:t.descLabel, total:t.total, ahora:t.ahora, parcial:pago==="50", fijo:conAnticipoFijo(t.items), envioDias:diasEnvio(envioFlag,pend), envioFlag:envioFlag, prep:prepPend(pend), demora:demoraPend(pend), envioIntl:intlFlag }; }
     function pintarResumen(){ var s=$("resumen"); if(s) s.innerHTML=resumenHTML(sumOpts()); }
@@ -413,13 +448,14 @@
       +   '</div>'
       +   '<div class="panel rv">'
       +     '<h2 class="panel-h">Forma de pago</h2>'
-      +     '<p class="panel-sub">Pago por transferencia. En el siguiente paso ve las cuentas.</p>'
+      +     (TARJ ? '<div data-metodos-box>'+metodoTilesHTML()+'</div><p class="panel-sub" style="margin-top:10px">Con tarjeta le enviamos un link de pago por WhatsApp. Con transferencia ve las cuentas en el siguiente paso.</p>'
+              : '<p class="panel-sub">Pago por transferencia. En el siguiente paso ve las cuentas.</p>')
       +     (inmediataPend(pend)
               // Entrega inmediata: ya está en Nicaragua, se paga completo (no hay apartado del 50%).
               ? '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Entrega inmediata: ya está en Nicaragua</small></button></div>'
               : soloApartar
               // Producto con "Apartar con $X" (panel): única opción, ese monto ahora y el resto al llegar.
-              ? '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="50"><b>Apartar con '+usd(calc().anticipo)+'</b><small>El resto lo paga cuando el producto esté en Nicaragua</small></button></div>'
+              ? '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="50"><b>Apartar con <span data-apartar>'+usd(calc().anticipo)+'</span></b><small>El resto lo paga cuando el producto esté en Nicaragua</small></button></div>'
               : '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pagar todo</b><small>El total completo</small></button><button type="button" class="tile" data-p="50"><b>Abono 50%</b><small>La mitad ahora</small></button></div>')
       +     ''
       +     '<div class="field"><label class="label">¿Tiene un código de descuento?</label><div data-cupon>'+cuponHTML()+'</div></div>'
@@ -461,7 +497,15 @@
     }); });
     $("ck").querySelector("[data-dialbtn]").addEventListener("click", function(){ abrirPaisPicker(function(p){ dialSel=p; telManual=true; actualizarDial(); }); });
     if(form.cantidad) form.cantidad.addEventListener("input", function(){ cant=Math.min(20,Math.max(1,parseInt(form.cantidad.value,10)||1)); pintarResumen(); });
-    $("ck").querySelectorAll("[data-pago] .tile").forEach(function(b){ b.addEventListener("click", function(){ pago=b.getAttribute("data-p"); $("ck").querySelectorAll("[data-pago] .tile").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); pintarResumen(); }); });
+    // Al cambiar el método (o el pago), se repintan los montos de los botones y el resumen.
+    function refrescarMetodo(){
+      var box=$("ck").querySelector("[data-metodos-box]"); if(box){ box.innerHTML=metodoTilesHTML(); wireMetodo(); }
+      var ap=$("ck").querySelector("[data-apartar]"); if(ap) ap.textContent=usd(calc().anticipo);
+      pintarResumen();
+    }
+    function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .tile").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); refrescarMetodo(); }); }); }
+    wireMetodo();
+    $("ck").querySelectorAll("[data-pago] .tile").forEach(function(b){ b.addEventListener("click", function(){ pago=b.getAttribute("data-p"); $("ck").querySelectorAll("[data-pago] .tile").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); refrescarMetodo(); }); });
     function wireCupon(){
       var box=$("ck").querySelector("[data-cupon]"); if(!box) return;
       var ap=box.querySelector("[data-cupap]"); if(ap) ap.addEventListener("click", function(){ var i=box.querySelector("[data-cupc]"); aplicarCupon(i?i.value:""); });
@@ -531,13 +575,14 @@
     if(!ok) return;
     var optin=form.optin&&form.optin.checked;
     var pago=$("ck").querySelector("[data-pago] .sel").getAttribute("data-p");
+    var mSel=$("ck").querySelector("[data-metodo] .sel"); var metodo=(TARJ && mSel && mSel.getAttribute("data-m")==="tarjeta") ? "tarjeta" : "transferencia";
     // Para el producto único, la cantidad puede haber cambiado en el form: la guardamos.
     if(!esCarrito && form.cantidad){ pend.opts.cantidad = Math.min(20,Math.max(1,parseInt(form.cantidad.value,10)||1)); }
     if(!esCarrito && form.talla){ pend.opts.talla = form.talla.value.trim(); }
     // NO se crea el pedido todavía: guardamos TODO (con los datos de contacto) y pasamos al
     // pago. El pedido se crea RECIÉN cuando el cliente reporta el pago (paso 2), así no se
     // crean pedidos ni se manda correo por gente que se va sin pagar.
-    pend.contacto = { nombre:nombre, whatsapp:wa, correo:correo||null, ciudad:ub.ciudad||null, direccion:ub.direccion, pais:ub.pais, pago:pago, cupon: cupon ? { codigo:cupon.codigo, tipo:cupon.tipo, valor:cupon.valor } : null, optin:optin, envio:envioFlag };
+    pend.contacto = { nombre:nombre, whatsapp:wa, correo:correo||null, ciudad:ub.ciudad||null, direccion:ub.direccion, pais:ub.pais, pago:pago, cupon: cupon ? { codigo:cupon.codigo, tipo:cupon.tipo, valor:cupon.valor } : null, optin:optin, envio:envioFlag, metodo:metodo };
     try{ sessionStorage.setItem("hausline_encargo", JSON.stringify(pend)); }catch(_){}
     location.href="/checkout/?paso=pago";
   }
@@ -551,13 +596,13 @@
     if(pend.tipo==="carrito"){
       var envioFlag = ct.envio || (pend.items.some(function(it){return it.envio==="rapido";})?"rapido":"estandar");
       var payload = pend.items.map(function(it){ var c=Number(it.cantidad)||1; return { producto:it.nombre, producto_codigo:it.codigo||null, marca:it.marca||null, talla:it.talla||null, color:it.color||null, cantidad:c, precio_unitario:it.precioUnitario||0, recargo:(it.envio==="rapido" && !(Number(it.anticipo)>0)?(Number(ENVCFG.rapido.recargo)||0)*c:0), envio:(it.envio==="rapido" && !(Number(it.anticipo)>0))?"rapido":"estandar", imagen:it.imagen||null }; });
-      var r1=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_carrito",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_envio:envioFlag,p_pago:ct.pago,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null,p_items:payload})});
+      var r1=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_carrito",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_envio:envioFlag,p_pago:ct.pago,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null,p_items:payload},metodoExtra(ct)))});
       if(!r1.ok) throw await errorHttp(r1,"crear"); codigo=String(await r1.json());
       try{ localStorage.removeItem("hausline_carrito"); }catch(_){}
     } else {
       var p=pend.producto, c2=Math.max(1,parseInt(pend.opts.cantidad,10)||1);
       var rec=(pend.opts.envio==="rapido" && !(Number(pend.producto.anticipo)>0)?(Number(ENVCFG.rapido.recargo)||0)*c2:0);
-      var r2=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_publica",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_producto:p.nombre,p_producto_codigo:p.codigo||null,p_marca:p.marca||null,p_talla:pend.opts.talla||null,p_color:pend.opts.color||null,p_cantidad:c2,p_precio_unitario:p.precio,p_envio:pend.opts.envio==="rapido"?"rapido":"estandar",p_recargo:rec,p_pago:ct.pago,p_imagen:p.imagen||null,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null})});
+      var r2=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_publica",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_producto:p.nombre,p_producto_codigo:p.codigo||null,p_marca:p.marca||null,p_talla:pend.opts.talla||null,p_color:pend.opts.color||null,p_cantidad:c2,p_precio_unitario:p.precio,p_envio:pend.opts.envio==="rapido"?"rapido":"estandar",p_recargo:rec,p_pago:ct.pago,p_imagen:p.imagen||null,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null},metodoExtra(ct)))});
       if(!r2.ok) throw await errorHttp(r2,"crear"); codigo=String(await r2.json());
     }
     codigoCreado = codigo;
@@ -586,10 +631,11 @@
     var pend; try{ pend=JSON.parse(sessionStorage.getItem("hausline_encargo")||"null"); }catch(e){ pend=null; }
     if(!pend || !pend.contacto){ estado("Empiece su pedido", "Elija un producto en la tienda y complete sus datos para pagar."); return; }
     var esCarrito=pend.tipo==="carrito"; var ct=pend.contacto; var pago = ct.pago==="50"?"50":"total";
+    var metodo = (TARJ && ct.metodo==="tarjeta") ? "tarjeta" : "transferencia";
     function recargoDe(envio,c,fijo){ return envio==="rapido" && !fijo?(Number(ENVCFG.rapido.recargo)||0)*c:0; }
     var bruto=0, sumItems=[];
-    if(esCarrito){ pend.items.forEach(function(it){ var c=Number(it.cantidad)||1; var lp=(Number(it.precioUnitario)||0)*c+recargoDe(it.envio,c,Number(it.anticipo)>0); bruto+=lp; sumItems.push({nombre:it.nombre,marca:it.marca,talla:it.talla,imagen:it.imagen,cantidad:c,lineTotal:lp,anticipo:it.anticipo}); }); }
-    else { var c2=Math.max(1,parseInt(pend.opts.cantidad,10)||1); var lp=(Number(pend.producto.precio)||0)*c2+recargoDe(pend.opts.envio,c2,Number(pend.producto.anticipo)>0); bruto=lp; sumItems.push({nombre:pend.producto.nombre,marca:pend.producto.marca,talla:pend.opts.talla,imagen:pend.producto.imagen,cantidad:c2,lineTotal:lp,anticipo:pend.producto.anticipo}); }
+    if(esCarrito){ pend.items.forEach(function(it){ var c=Number(it.cantidad)||1; var fj=Number(it.anticipo)>0; var lp=tj(it.precioUnitario,metodo)*c+tj(recargoDe(it.envio,c,fj),metodo); bruto+=lp; sumItems.push({nombre:it.nombre,marca:it.marca,talla:it.talla,imagen:it.imagen,cantidad:c,lineTotal:lp,anticipo:(fj?tj(it.anticipo,metodo):it.anticipo)}); }); }
+    else { var c2=Math.max(1,parseInt(pend.opts.cantidad,10)||1); var fj2=Number(pend.producto.anticipo)>0; var lp=tj(pend.producto.precio,metodo)*c2+tj(recargoDe(pend.opts.envio,c2,fj2),metodo); bruto=lp; sumItems.push({nombre:pend.producto.nombre,marca:pend.producto.marca,talla:pend.opts.talla,imagen:pend.producto.imagen,cantidad:c2,lineTotal:lp,anticipo:(fj2?tj(pend.producto.anticipo,metodo):pend.producto.anticipo)}); }
     bruto=Math.round(bruto*100)/100;
     var totalCant=sumItems.reduce(function(n,i){ return n+(Number(i.cantidad)||1); },0);
     var desc=0, descLabel="";
@@ -599,6 +645,7 @@
     var ahora = pago==="50"?anticipoTotal(sumItems,total,bruto):total;
     var sumHTML=resumenHTML({ items:sumItems, subtotal:bruto, descuento:desc, cuponCodigo:descLabel, total:total, ahora:ahora, parcial:pago==="50", fijo:conAnticipoFijo(sumItems), envioIntl: !!(ct.pais && ct.pais!=="Nicaragua"), demora:demoraPend(pend) });
 
+    if(metodo==="tarjeta"){ renderTarjetaPreorden(pend, ahora, sumHTML); return; }
     $("ck").innerHTML='<div class="grid"><div class="col-main">'
       + '<button class="back rv" data-volver>← Volver a mis datos</button>'
       + '<div class="panel rv"><h1 class="panel-h">Elija cómo pagar</h1><p class="panel-sub">Transfiera el monto y confirme. Su pedido se crea al confirmar el pago.</p>'+metodosHTML(ahora)+'</div>'
@@ -652,6 +699,42 @@
       var subir = await dlg({ tono:"warn", icon:ICON.upload, titulo:"¿Ya transfirió?", cuerpo:"Al confirmar creamos su pedido y le damos su número de orden. Si puede, <b>suba su comprobante</b> para agilizar; si no, puede enviarlo por WhatsApp después.", okTxt:"Subir comprobante", cancelTxt:"Sí, ya transferí →" });
       if(subir){ var inp=$("upInput"); if(inp) inp.click(); return; }
       finalizar(null);
+    });
+  }
+
+  // Paso 2 con TARJETA (el pedido aún no existe): al tocar el botón se crea el pedido (con el
+  // precio con tarjeta, lo calcula la base) y se abre WhatsApp con el mensaje para pedir el link
+  // de Pocket. La pestaña de WhatsApp se abre ANTES de esperar al servidor (si no, el navegador la
+  // bloquea); si igual no se abrió, la confirmación tiene el botón.
+  function renderTarjetaPreorden(pend, monto, sumHTML){
+    var ct=pend.contacto||{};
+    $("ck").innerHTML='<div class="grid"><div class="col-main">'
+      + '<button class="back rv" data-volver>← Volver a mis datos</button>'
+      + panelTarjetaHTML(monto)
+      + '<div class="err" data-err hidden></div>'
+      + '<button class="btn btn-wa" id="ckTarjeta" type="button" style="margin-top:16px">'+ICON.wa+' Solicitar mi link de pago</button>'
+      + '<p class="foot">Al tocarlo creamos su pedido y se abre WhatsApp con el mensaje listo. Le respondemos con el link para pagar con su tarjeta.</p>'
+      + '</div><aside class="col-side">'+sumHTML+'</aside></div>';
+    anim();
+    var bk=$("ck").querySelector("[data-volver]"); if(bk) bk.addEventListener("click", function(){ location.href="/checkout/?paso=info"; });
+    var err=$("ck").querySelector("[data-err]"), btn=$("ckTarjeta");
+    btn.addEventListener("click", async function(){
+      if(err) err.hidden=true;
+      var w=null; try{ w=window.open("", "_blank"); }catch(_){ w=null; }
+      btn.disabled=true; mostrarCamion("Creando su pedido…");
+      try{
+        var cod=await crearPedido(pend);
+        try{ sessionStorage.removeItem("hausline_encargo"); }catch(_){}
+        var url=waTarjeta(cod, monto, ct.nombre);
+        if(w && !w.closed){ try{ w.location.href=url; }catch(_){} }
+        location.href="/checkout/?c="+encodeURIComponent(cod)+"&paso=confirmacion";
+      }catch(e){
+        if(w){ try{ w.close(); }catch(_){} }
+        falla("checkout_error", "No se pudo crear el pedido con tarjeta: "+((e&&e.message)||"error"), {paso:"pago", metodo:"tarjeta"});
+        var ov=$("camOv"); if(ov){ try{ov.remove();}catch(_){} document.body.style.overflow=""; }
+        btn.disabled=false;
+        if(err){ err.innerHTML=esc(errorTarjeta(e))+accionError("whatsapp", "quiero pagar con tarjeta pero no se pudo crear el pedido."); err.hidden=false; err.scrollIntoView({block:"center",behavior:"smooth"}); }
+      }
     });
   }
 
@@ -718,6 +801,18 @@
       ? '<div class="timer exp">'+ICON.alert+'<div><b>Tiempo agotado</b><small>El período de pago terminó. Escríbanos para reactivarlo.</small></div></div>'
       : '<div class="timer" id="timerBox">'+ICON.clock+'<div><b id="timer">--:--:--</b><small>Tiempo restante para pagar. Si no se paga a tiempo, el pedido se cancela solo.</small></div></div>';
     var yaComp=items.some(function(s){ return s.comprobante; });
+    if(items.some(function(s){ return s.metodo_pago==="tarjeta"; })){
+      $("ck").innerHTML='<div class="grid"><div class="col-main">'
+        + '<button class="back rv" data-volver>← Volver</button>'
+        + timer + panelTarjetaHTML(c.ahora)
+        + '<a class="btn btn-wa" style="margin-top:16px" href="'+waTarjeta(codigo, c.ahora, null)+'" target="_blank" rel="noopener noreferrer">'+ICON.wa+' Solicitar mi link de pago</a>'
+        + '<p class="foot">© HAUSLINE · King of Shoes · <a href="/">Volver a la tienda</a></p>'
+        + '</div><aside class="col-side">'+sumHTML+'</aside></div>';
+      anim();
+      var bkT=$("ck").querySelector("[data-volver]"); if(bkT) bkT.addEventListener("click", function(){ history.length>1?history.back():location.href="/"; });
+      if(!vencido && c.vence) iniciarContador(c.vence);
+      return;
+    }
 
     $("ck").innerHTML='<div class="grid"><div class="col-main">'
       + '<button class="back rv" data-volver>← Volver</button>'
@@ -827,6 +922,8 @@
     var firma=null;
     function pintar(items){
       var r=estadosConf(items); var confirmado=r.confirmado;
+      var esTarjeta=(items||[]).some(function(s){ return s.metodo_pago==="tarjeta"; });
+      var montoAhora=(items||[]).reduce(function(t,s){ return t+(Number(s.abono)||0); },0);
       if(r.cancelado){
         $("ck").innerHTML='<div class="conf">'
           + '<div class="conf-check" style="background:#d8402e">'+ICON.alert+'</div>'
@@ -842,11 +939,13 @@
       $("ck").innerHTML='<div class="conf">'
         + '<div class="conf-check'+(confirmado?"":" pend")+'">'+ICON.check+'</div>'
         + '<h1 class="conf-h">'+(confirmado?"¡Pago confirmado!":"¡Pedido recibido!")+'</h1>'
-        + '<p class="conf-p">'+(confirmado?"Su pago fue confirmado y su pedido ya está en proceso.":"Gracias por su compra. Estamos verificando su pago; le confirmamos por WhatsApp.")+'</p>'
+        + '<p class="conf-p">'+(confirmado?"Su pago fue confirmado y su pedido ya está en proceso.":esTarjeta?"Gracias por su compra. Le enviamos por WhatsApp el link para pagar con su tarjeta ("+usd(montoAhora)+").":"Gracias por su compra. Estamos verificando su pago; le confirmamos por WhatsApp.")+'</p>'
         + '<div class="conf-code"><span class="lb">Número de orden</span><b>'+esc(codigo)+'</b><button class="copy" data-copy="'+esc(codigo)+'" data-msg="¡Número copiado!">Copiar número</button></div>'
         + '<div class="panel" style="margin-top:22px;text-align:left"><h3 class="panel-h" style="margin-bottom:14px">Estado de su pedido</h3>'+timelineHTML(r.estados)+'</div>'
         + '<p class="conf-hint">Guarde su número de orden <b>'+esc(codigo)+'</b>: lo necesita para consultar su pedido.</p>'
-        + (confirmado ? '' : '<a class="btn" style="margin-top:8px" href="/checkout/?c='+encodeURIComponent(codigo)+'&paso=pago">Ver cuentas para pagar</a>')
+        + (confirmado ? '' : esTarjeta
+            ? '<a class="btn btn-wa" style="margin-top:8px" href="'+waTarjeta(codigo, montoAhora, null)+'" target="_blank" rel="noopener noreferrer">'+ICON.wa+' Solicitar mi link de pago</a>'
+            : '<a class="btn" style="margin-top:8px" href="/checkout/?c='+encodeURIComponent(codigo)+'&paso=pago">Ver cuentas para pagar</a>')
         + '<a class="btn btn-wa" style="margin-top:10px" href="'+ayuda+'" target="_blank" rel="noopener noreferrer">'+ICON.wa+' Escríbanos por WhatsApp</a>'
         + '<a class="btn btn-ghost" style="margin-top:10px" href="/">Volver a la tienda</a>'
         + '</div>';

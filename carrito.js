@@ -95,6 +95,15 @@ function subtotalItem(item){
   return item.precioUnitario * item.cantidad + recargoEnvioItem(item);
 }
 
+// Lo mismo con TARJETA (cada precio con la comisión de Pocket encima; ver precioTarjeta en config.js).
+function subtotalItemTarjeta(item){
+  const t = (typeof precioTarjeta === "function") ? precioTarjeta : (v => v);
+  return t(item.precioUnitario) * item.cantidad + t(recargoEnvioItem(item));
+}
+function totalCarritoTarjeta(){
+  return leerCarrito().reduce((acc, i) => acc + subtotalItemTarjeta(i), 0);
+}
+
 function totalCarrito(){
   return leerCarrito().reduce((acc, i) => acc + subtotalItem(i), 0);
 }

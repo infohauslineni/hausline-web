@@ -19,8 +19,13 @@
     var precio = cotizar ? null : (typeof precioVigente === "function" ? precioVigente(p) : Number(p.precio) || null);
     return { nombre: p.nombreReal || p.nombre || String(codigo), marca: p.marca || null, precio: precio, imagen: p.imagen || null };
   }
+  // Precio con tarjeta (Pocket, 7.5 % encima, redondeado al dólar). Estas páginas no cargan
+  // config.js: si no está precioTarjeta, se calcula igual que en config.js.
+  function tarjeta(v) { var n = Number(v) || 0; if (typeof precioTarjeta === "function") return precioTarjeta(n); return n > 0 ? Math.ceil(Math.round(n / 0.925 * 100) / 100) : 0; }
+
   function precioTexto(v) {
     if (v == null) return "Precio a consultar";
+    v = tarjeta(v);
     var moneda = "USD";
     try { moneda = localStorage.getItem("hausline_moneda") || "USD"; } catch (e) {}
     if (moneda === "NIO" && typeof HAUSLINE_EXCHANGE_RATE !== "undefined") return "C$ " + (Math.ceil(Number(v) * HAUSLINE_EXCHANGE_RATE / 10) * 10).toLocaleString("en-US");

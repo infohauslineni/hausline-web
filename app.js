@@ -146,6 +146,15 @@ function esc(texto){
     .replace(/'/g, "&#39;");
 }
 
+// Precio con tarjeta (Pocket) y la línea "con transferencia" que va debajo. Los precios del
+// catálogo son el precio con TRANSFERENCIA; el que se muestra en grande es con tarjeta.
+function conTarjeta(v){ return typeof precioTarjeta === "function" ? precioTarjeta(v) : Number(v) || 0; }
+function lineaTransferencia(v){
+  if(typeof precioTarjeta !== "function" || conTarjeta(v) <= (Number(v) || 0)) return "";
+  const pct = typeof ahorroTransferenciaPct === "function" ? ahorroTransferenciaPct(v) : 0;
+  return `<span class="precio-transfer">${formatoPrecio(v)} con transferencia${pct ? ` <b>-${pct}%</b>` : ""}</span>`;
+}
+
 function formatoPrecio(valor){
   // Usa el formateador central (respeta la moneda elegida: USD o C$).
   return typeof formatearMoneda === "function"
@@ -240,9 +249,9 @@ function crearCard(producto, modoInmediata){
   const precioHtml = cotizar
     ? `<span class="precio-consultar">Cotiza el precio</span>`
     : oferta
-    ? `<span class="precio-actual">${formatoPrecio(precio)}</span>
-       <span class="precio-antes">${formatoPrecio(precioBase(producto, inmediata))}</span>`
-    : `<span class="precio-actual">${formatoPrecio(precio)}</span>`;
+    ? `<span class="precio-actual">${formatoPrecio(conTarjeta(precio))}</span>
+       <span class="precio-antes">${formatoPrecio(conTarjeta(precioBase(producto, inmediata)))}</span>${lineaTransferencia(precio)}`
+    : `<span class="precio-actual">${formatoPrecio(conTarjeta(precio))}</span>${lineaTransferencia(precio)}`;
 
   // Solo en el apartado de entrega inmediata se listan las tallas en stock.
   let tallasHtml = "";
@@ -1088,11 +1097,13 @@ function pintarPrecioModal(producto, enOferta){
     ? (HAUSLINE_ENVIO[envioSeleccionado] || HAUSLINE_ENVIO.estandar) : null;
   const recargo = metodo ? (metodo.recargo || 0) : 0;
   const total = precio + recargo;
-  el.innerHTML = enOferta
-    ? `<span class="actual">${formatoPrecio(total)}</span>
-       <span class="antes">${formatoPrecio(precioBase(producto, modoInmediataActual) + recargo)}</span>
+  // En grande: con tarjeta. Debajo: el precio con transferencia (el del catálogo) y cuánto ahorra.
+  el.innerHTML = (enOferta
+    ? `<span class="actual">${formatoPrecio(conTarjeta(precio) + conTarjeta(recargo))}</span>
+       <span class="antes">${formatoPrecio(conTarjeta(precioBase(producto, modoInmediataActual)) + conTarjeta(recargo))}</span>
        <span class="desc">-${porcentajeDescuento(producto)}%</span>`
-    : `<span class="actual">${formatoPrecio(total)}</span>`;
+    : `<span class="actual">${formatoPrecio(conTarjeta(precio) + conTarjeta(recargo))}</span>`)
+    + lineaTransferencia(total);
 }
 
 // Texto del abono en el producto: si tiene "Apartar con $X" (panel) se aparta con ese monto;
@@ -1100,7 +1111,7 @@ function pintarPrecioModal(producto, enOferta){
 function textoAbono(producto, base){
   const fijo = Number(producto && producto.anticipo) || 0;
   if(fijo > 0 && fijo < base) return `Apártelo con: <strong>${formatoPrecio(fijo)}</strong> · el resto (${formatoPrecio(base - fijo)}) lo paga cuando el producto esté en Nicaragua`;
-  return `Abono para confirmar: <strong>${formatoPrecio(Math.round(base * 0.5))}</strong> (50%)`;
+  return `Abono para confirmar: <strong>${formatoPrecio(Math.round(base * 0.5))}</strong> (50%) con transferencia`;
 }
 function textoApartar(producto){
   const fijo = Number(producto && producto.anticipo) || 0;
@@ -2484,14 +2495,15 @@ function renderCarrito(){
               <span>${it.cantidad}</span>
               <button type="button" data-cantidad="${esc(clave)}" data-delta="1" aria-label="Aumentar cantidad">+</button>
             </div>
-            <span class="linea-subtotal">${formatoPrecio(subtotalItem(it))}</span>
+            <span class="linea-subtotal">${formatoPrecio(subtotalItemTarjeta(it))}</span>
           </div>
           <button class="btn-quitar" type="button" data-quitar="${esc(clave)}">Eliminar</button>
         </div>
       </div>`;
   }).join("");
 
-  $("#carritoTotal").textContent = formatoPrecio(totalCarrito());
+  // Total con tarjeta y, debajo, cuánto queda pagando con transferencia.
+  $("#carritoTotal").innerHTML = formatoPrecio(totalCarritoTarjeta()) + lineaTransferencia(totalCarrito()).replace("precio-transfer", "precio-transfer en-total");
 
   // La nota del abono se adapta a lo que haya en el carrito.
   const hayEncargo = items.some(i => !i.entregaInmediata);
