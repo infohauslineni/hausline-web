@@ -386,6 +386,8 @@
     var esFijo=function(it){ return Number(it && it.anticipo)>0; };
     var soloApartar=!inmediataPend(pend) && (esCarrito ? pend.items.some(esFijo) : esFijo(pend.producto));
     if(soloApartar) pago="50";
+    // Con tarjeta solo se paga el total (sin 50 % ni apartado).
+    if(metodo==="tarjeta") pago="total";
     var envioFlag=esCarrito?(pend.items.some(function(it){return it.envio==="rapido" && !esFijo(it);})?"rapido":"estandar"):(pend.opts.envio==="rapido" && !esFijo(pend.producto)?"rapido":"estandar");
     var intlFlag=false;
     var paisSel=PAISES_DATA[0], dialSel=PAISES_DATA[0], telManual=false; // Nicaragua por defecto
@@ -405,7 +407,14 @@
       var total=Math.max(0,Math.round((bruto-desc)*100)/100);
       return { items:items, subtotal:bruto, descuento:desc, descLabel:descLabel, total:total, anticipo:anticipoTotal(items,total,bruto), ahora:pago==="50"?anticipoTotal(items,total,bruto):total };
     }
-    function totalCon(m){ var antes=metodo; metodo=m; var t=calc(); metodo=antes; return pago==="50" ? t.anticipo : t.total; }
+    function totalCon(m){ var antes=metodo; metodo=m; var t=calc(); metodo=antes; return (pago==="50" && m!=="tarjeta") ? t.anticipo : t.total; }
+    // Opciones de "¿Cuánto paga ahora?" según el método: con tarjeta solo el total.
+    function pagoTilesHTML(){
+      if(inmediataPend(pend)) return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Entrega inmediata: ya está en Nicaragua</small></button></div>';
+      if(metodo==="tarjeta") return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Con tarjeta se paga el total del pedido</small></button></div>';
+      if(soloApartar) return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="50"><b>Apartar con <span data-apartar>'+usd(calc().anticipo)+'</span></b><small>El resto lo paga cuando el producto esté en Nicaragua</small></button></div>';
+      return '<div class="tiles" data-pago><button type="button" class="tile'+(pago==="total"?" sel":"")+'" data-p="total"><b>Pagar todo</b><small>El total completo</small></button><button type="button" class="tile'+(pago==="50"?" sel":"")+'" data-p="50"><b>Abono 50%</b><small>La mitad ahora</small></button></div>';
+    }
     function metodoTilesHTML(){
       var tr=totalCon("transferencia"), ta=totalCon("tarjeta"), pct=ta>0 ? Math.round((ta-tr)/ta*100) : 0;
       return '<p class="label" style="margin:2px 0 8px">¿Cómo va a pagar?</p><div class="tiles" data-metodo>'
@@ -458,13 +467,7 @@
       +     (TARJ ? (metodoFijo ? '<div data-metodo-fijo class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><span><b>'+(metodo==="tarjeta"?"Pago con tarjeta":"Pago con transferencia")+'</b><br><small>'+(metodo==="tarjeta"?esc(TARJ.marcas)+' · le enviamos el link de pago por WhatsApp':'En el siguiente paso ve las cuentas bancarias')+'</small></span><button type="button" class="cup-ap" data-cambiar-metodo>Cambiar</button></div>' : '')
               + '<div data-metodos-box'+(metodoFijo?' hidden':'')+'>'+metodoTilesHTML()+'</div>'+(metodoFijo?'':'<p class="panel-sub" style="margin-top:10px">Con tarjeta le enviamos un link de pago por WhatsApp. Con transferencia ve las cuentas en el siguiente paso.</p>')
               : '<p class="panel-sub">Pago por transferencia. En el siguiente paso ve las cuentas.</p>')
-      +     (inmediataPend(pend)
-              // Entrega inmediata: ya está en Nicaragua, se paga completo (no hay apartado del 50%).
-              ? '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Entrega inmediata: ya está en Nicaragua</small></button></div>'
-              : soloApartar
-              // Producto con "Apartar con $X" (panel): única opción, ese monto ahora y el resto al llegar.
-              ? '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="50"><b>Apartar con <span data-apartar>'+usd(calc().anticipo)+'</span></b><small>El resto lo paga cuando el producto esté en Nicaragua</small></button></div>'
-              : '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pagar todo</b><small>El total completo</small></button><button type="button" class="tile" data-p="50"><b>Abono 50%</b><small>La mitad ahora</small></button></div>')
+      +     '<div data-pago-box>'+pagoTilesHTML()+'</div>'
       +     ''
       +     '<div class="field"><label class="label">¿Tiene un código de descuento?</label><div data-cupon>'+cuponHTML()+'</div></div>'
       +   '</div>'
@@ -506,7 +509,10 @@
     $("ck").querySelector("[data-dialbtn]").addEventListener("click", function(){ abrirPaisPicker(function(p){ dialSel=p; telManual=true; actualizarDial(); }); });
     if(form.cantidad) form.cantidad.addEventListener("input", function(){ cant=Math.min(20,Math.max(1,parseInt(form.cantidad.value,10)||1)); pintarResumen(); });
     // Al cambiar el método (o el pago), se repintan los montos de los botones y el resumen.
+    function wirePago(){ $("ck").querySelectorAll("[data-pago] .tile").forEach(function(b){ b.addEventListener("click", function(){ pago=b.getAttribute("data-p"); $("ck").querySelectorAll("[data-pago] .tile").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); refrescarMetodo(); }); }); }
     function refrescarMetodo(){
+      if(metodo==="tarjeta") pago="total"; else if(soloApartar) pago="50";
+      var pb=$("ck").querySelector("[data-pago-box]"); if(pb){ pb.innerHTML=pagoTilesHTML(); wirePago(); }
       var box=$("ck").querySelector("[data-metodos-box]"); if(box){ box.innerHTML=metodoTilesHTML(); wireMetodo(); }
       var ap=$("ck").querySelector("[data-apartar]"); if(ap) ap.textContent=usd(calc().anticipo);
       pintarResumen();
@@ -514,7 +520,7 @@
     function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .tile").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); refrescarMetodo(); }); }); }
     wireMetodo();
     { var cm=$("ck").querySelector("[data-cambiar-metodo]"); if(cm) cm.addEventListener("click", function(){ var f=$("ck").querySelector("[data-metodo-fijo]"); if(f) f.hidden=true; var bx=$("ck").querySelector("[data-metodos-box]"); if(bx) bx.hidden=false; }); }
-    $("ck").querySelectorAll("[data-pago] .tile").forEach(function(b){ b.addEventListener("click", function(){ pago=b.getAttribute("data-p"); $("ck").querySelectorAll("[data-pago] .tile").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); refrescarMetodo(); }); });
+    wirePago();
     function wireCupon(){
       var box=$("ck").querySelector("[data-cupon]"); if(!box) return;
       var ap=box.querySelector("[data-cupap]"); if(ap) ap.addEventListener("click", function(){ var i=box.querySelector("[data-cupc]"); aplicarCupon(i?i.value:""); });
@@ -605,13 +611,13 @@
     if(pend.tipo==="carrito"){
       var envioFlag = ct.envio || (pend.items.some(function(it){return it.envio==="rapido";})?"rapido":"estandar");
       var payload = pend.items.map(function(it){ var c=Number(it.cantidad)||1; return { producto:it.nombre, producto_codigo:it.codigo||null, marca:it.marca||null, talla:it.talla||null, color:it.color||null, cantidad:c, precio_unitario:it.precioUnitario||0, recargo:(it.envio==="rapido" && !(Number(it.anticipo)>0)?(Number(ENVCFG.rapido.recargo)||0)*c:0), envio:(it.envio==="rapido" && !(Number(it.anticipo)>0))?"rapido":"estandar", imagen:it.imagen||null }; });
-      var r1=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_carrito",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_envio:envioFlag,p_pago:ct.pago,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null,p_items:payload},metodoExtra(ct)))});
+      var r1=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_carrito",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_envio:envioFlag,p_pago:(ct.metodo==="tarjeta"?"total":ct.pago),p_cupon_codigo:ct.cupon?ct.cupon.codigo:null,p_items:payload},metodoExtra(ct)))});
       if(!r1.ok) throw await errorHttp(r1,"crear"); codigo=String(await r1.json());
       try{ localStorage.removeItem("hausline_carrito"); }catch(_){}
     } else {
       var p=pend.producto, c2=Math.max(1,parseInt(pend.opts.cantidad,10)||1);
       var rec=(pend.opts.envio==="rapido" && !(Number(pend.producto.anticipo)>0)?(Number(ENVCFG.rapido.recargo)||0)*c2:0);
-      var r2=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_publica",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_producto:p.nombre,p_producto_codigo:p.codigo||null,p_marca:p.marca||null,p_talla:pend.opts.talla||null,p_color:pend.opts.color||null,p_cantidad:c2,p_precio_unitario:p.precio,p_envio:pend.opts.envio==="rapido"?"rapido":"estandar",p_recargo:rec,p_pago:ct.pago,p_imagen:p.imagen||null,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null},metodoExtra(ct)))});
+      var r2=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_publica",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_producto:p.nombre,p_producto_codigo:p.codigo||null,p_marca:p.marca||null,p_talla:pend.opts.talla||null,p_color:pend.opts.color||null,p_cantidad:c2,p_precio_unitario:p.precio,p_envio:pend.opts.envio==="rapido"?"rapido":"estandar",p_recargo:rec,p_pago:(ct.metodo==="tarjeta"?"total":ct.pago),p_imagen:p.imagen||null,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null},metodoExtra(ct)))});
       if(!r2.ok) throw await errorHttp(r2,"crear"); codigo=String(await r2.json());
     }
     codigoCreado = codigo;
@@ -639,7 +645,7 @@
     await cargarPromos();
     var pend; try{ pend=JSON.parse(sessionStorage.getItem("hausline_encargo")||"null"); }catch(e){ pend=null; }
     if(!pend || !pend.contacto){ estado("Empiece su pedido", "Elija un producto en la tienda y complete sus datos para pagar."); return; }
-    var esCarrito=pend.tipo==="carrito"; var ct=pend.contacto; var pago = ct.pago==="50"?"50":"total";
+    var esCarrito=pend.tipo==="carrito"; var ct=pend.contacto; var pago = (ct.pago==="50" && ct.metodo!=="tarjeta")?"50":"total";
     var metodo = (TARJ && ct.metodo==="tarjeta") ? "tarjeta" : "transferencia";
     function recargoDe(envio,c,fijo){ return envio==="rapido" && !fijo?(Number(ENVCFG.rapido.recargo)||0)*c:0; }
     var bruto=0, sumItems=[];

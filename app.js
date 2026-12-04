@@ -1862,7 +1862,8 @@ function abrirProducto(codigo, modoInmediata, sinHistorial){
     const btnTj = $("#btnPagarTarjeta");
     if(btnTj){
       btnTj.hidden = cotizar || !conTarjetaOk;
-      const tx = btnTj.querySelector("span"); if(tx) tx.textContent = apartar ? "Apartar con tarjeta" : "Pagar con tarjeta";
+      // Con tarjeta siempre se paga el total (nunca apartado ni 50 %).
+      const tx = btnTj.querySelector("span"); if(tx) tx.textContent = "Pagar con tarjeta";
     }
   }
   const btnCart = $("#btnAgregarCarrito");
