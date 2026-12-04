@@ -195,7 +195,7 @@
       + '<p class="panel-sub">Le enviamos un <b>link de pago seguro</b> por WhatsApp para pagar con su tarjeta de crédito o débito.</p>'
       + '<div class="kv"><span class="kv-k">Monto a pagar</span><span class="kv-v mono">'+usd(monto)+'</span></div>'
       + '<div class="kv"><span class="kv-k">Tarjetas</span><span class="kv-v">'+esc(marcas)+' · crédito o débito</span></div>'
-      + '<div class="note" style="margin-top:12px">No aceptamos <b>'+esc(no)+'</b>. Con transferencia bancaria le sale más barato: puede volver a sus datos y cambiar la forma de pago.</div></div>';
+      + '<div class="note" style="margin-top:12px">No aceptamos <b>'+esc(no)+'</b>.</div></div>';
   }
   function errorTarjeta(e){
     var m = String((e && e.message) || "");
