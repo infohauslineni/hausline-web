@@ -1822,7 +1822,7 @@ function abrirProducto(codigo, modoInmediata, sinHistorial){
   const cotizar = necesitaCotizar(producto);
 
   // Meta Pixel: registra la vista de ficha de producto (para remarketing y campañas).
-  if(typeof fbq==="function") fbq("track", "ViewContent", { content_ids:[producto.codigo], content_type:"product", content_name: nombreProducto(producto), value: cotizar ? 0 : precio, currency:"USD" });
+  if(typeof fbq==="function") fbq("track", "ViewContent", { content_ids:[producto.codigo], content_type:"product", content_name: nombreProducto(producto), value: cotizar ? 0 : conTarjeta(precio), currency:"USD" }); // mismo precio que el catálogo (con tarjeta)
 
   $("#modalMarca").textContent = marcaProducto(producto);
   $("#modalNombre").textContent = nombreProducto(producto);

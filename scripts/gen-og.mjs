@@ -150,6 +150,20 @@ const imagenParaPreview = (relativa) => {
 // indexe. app.js detecta la ruta /p/CODIGO al cargar y abre el producto.
 const INDEX_HTML = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8')
 
+// PRECIO CON TARJETA (Pocket): es el precio grande que ve el cliente en la página, así que es
+// el que va en los datos para Google/Meta (si no coincide con la página, rechazan el producto).
+// La comisión se lee de config.js (HAUSLINE_TARJETA.comision) para no tenerla en dos lugares.
+const CONFIG_JS = fs.readFileSync(path.join(raiz, 'config.js'), 'utf8')
+const COMISION_TARJETA = (() => {
+  const m = CONFIG_JS.match(/HAUSLINE_TARJETA\s*=\s*\{[^}]*activo\s*:\s*(true|false)[^}]*comision\s*:\s*([\d.]+)/)
+  return m && m[1] === 'true' ? Number(m[2]) : 0
+})()
+const precioTarjeta = (usd) => {
+  const n = Number(usd) || 0
+  if (!(COMISION_TARJETA > 0) || n <= 0) return Math.round(n * 100) / 100
+  return Math.ceil(Math.round(n / (1 - COMISION_TARJETA / 100) * 100) / 100)
+}
+
 const paginaProducto = (producto) => {
   const codigo = String(producto.codigo)
   const nombreBase = nombreProducto(producto)
@@ -187,7 +201,7 @@ const paginaProducto = (producto) => {
     productoLd.offers = {
       '@type': 'Offer',
       priceCurrency: 'USD',
-      price: String(precio),
+      price: precioTarjeta(precio).toFixed(2),
       availability: 'https://schema.org/InStock',
       url: canonica,
       seller: { '@type': 'Organization', name: 'HAUSLINE' },
@@ -255,12 +269,16 @@ const paginaProducto = (producto) => {
   // /p/CODIGO como DUPLICADO de la home y elegía otra canónica. Acá lo reemplazamos por el
   // nombre + descripción + precio reales del producto (invisible para el usuario, legible
   // para Google), para que cada página tenga contenido propio y se indexe con su canónica.
-  const precioTxt = (!cotizar && precio > 0) ? `Precio: $${precio} USD.` : 'Precio a consultar por WhatsApp.'
+  const precioTxt = (!cotizar && precio > 0) ? `Precio: $${precioTarjeta(precio)} USD con tarjeta o $${precio} USD con transferencia.` : 'Precio a consultar por WhatsApp.'
   const seoBloque = `<h1 class="solo-lectores">${esc(nombreBase)}${marca ? ` — ${esc(marca)}` : ''}</h1>`
     + `<section class="solo-lectores"><p>${esc(descripcion)}</p><p>Código ${esc(codigo)}. ${esc(precioTxt)} ${marca ? esc(marca) + '. ' : ''}HAUSLINE · King of Shoes. Envíos a toda Nicaragua y al mundo.</p></section>`
   html = html.replace(/<h1 class="solo-lectores">[\s\S]*?<\/h1>/, seoBloque)
+  // Etiquetas de producto (Open Graph / Meta): mismo id, precio y disponibilidad que el catálogo.
+  const ogProducto = (!cotizar && precio > 0)
+    ? `<meta property="product:retailer_item_id" content="${esc(codigo)}">\n<meta property="product:price:amount" content="${precioTarjeta(precio).toFixed(2)}">\n<meta property="product:price:currency" content="USD">\n<meta property="product:availability" content="in stock">\n<meta property="product:condition" content="new">\n<meta property="product:brand" content="${esc(marca || 'HAUSLINE')}">\n`
+    : ''
   // JSON-LD Product justo antes de cerrar el <head>.
-  html = html.replace(/<\/head>/, `<script type="application/ld+json">${jsonLd}</script>\n</head>`)
+  html = html.replace(/<\/head>/, `${ogProducto}<script type="application/ld+json">${jsonLd}</script>\n</head>`)
   // Venta libre: la página existe (preview con foto en WhatsApp) pero Google no la indexa.
   if (producto.ventaLibre === true) html = html.replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="noindex,nofollow">')
   return html
@@ -309,6 +327,82 @@ for (const codigo of codigosGenerados) {
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entradas.join('\n')}\n</urlset>\n`
 fs.writeFileSync(path.join(raiz, 'sitemap.xml'), sitemap, 'utf8')
 console.log(`✓ sitemap.xml regenerado con ${codigosGenerados.length} productos (URLs /p/)`)
+
+// --- CATÁLOGO DE PRODUCTOS para Meta (Commerce Manager) y Google (Merchant Center) ---
+// feed/productos.xml en formato RSS 2.0 de Google Merchant (Meta lo acepta igual). Se carga UNA
+// vez en cada plataforma como "fuente de datos programada" con esta URL y se actualiza sola:
+//   https://hauslineshopni.es/feed/productos.xml
+// id = código = content_ids del Píxel. Marca y nombre REALES (el dueño decidió que entran todos
+// los productos, 2026-12-03). Precio = con tarjeta (el de la página); si hay
+// oferta va como sale_price. Fuera: cotizar, venta libre, sin precio y los desactivados en el panel.
+try {
+  let inactivos = new Set()
+  try { inactivos = new Set((await traerTodoPanel('select=codigo&activo=eq.false&order=codigo.asc')).map((f) => String(f.codigo).toUpperCase())) } catch { /* sin esto, todos cuentan como activos */ }
+  const xml = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const categoriaGoogle = (p) => {
+    const c = String(p.categoria || '').toLowerCase(), s = String(p.subcategoria || '').toLowerCase()
+    if (c.includes('zapato') || s.includes('calzado') || s.includes('zapato') || s.includes('slide')) return 'Apparel & Accessories > Shoes'
+    if (c.includes('ropa') || s.includes('ropa') || s.includes('camiseta') || s.includes('short') || s.includes('jacket')) return 'Apparel & Accessories > Clothing'
+    if (s.includes('bolso') || s.includes('cartera') || s.includes('mochila') || s.includes('maleta')) return 'Apparel & Accessories > Handbags, Wallets & Cases'
+    if (c.includes('decor')) return 'Home & Garden > Decor'
+    return 'Apparel & Accessories'
+  }
+  const items = []
+  for (const p of productos) {
+    const codigo = String(p.codigo || '').trim()
+    if (!codigo || p.ventaLibre === true || p.borrador === true || inactivos.has(codigo.toUpperCase())) continue
+    const cotizar = typeof necesitaCotizar === 'function' ? necesitaCotizar(p) : !(Number(p.precio) > 0)
+    const vigente = precioVigente(p, false), base = Number(p.precio) || 0
+    if (cotizar || !(vigente > 0)) continue
+    const fotos = (Array.isArray(p.imagenes) && p.imagenes.length ? p.imagenes : [p.imagen]).filter(Boolean)
+    const aceptada = (f) => /\.(jpe?g|png|webp)(\?|$)/i.test(String(f))
+    // Sin jpg/png/webp (solo jfif/avif): la miniatura webp que genera gen-miniaturas.mjs en imgM/.
+    const miniatura = (f) => (/^https?:\/\//i.test(f) ? null : 'imgM/' + String(f).replace(/^\.?\/?imgP\//, '').replace(/\.[^./]+$/, '.webp'))
+    const principal = imagenParaPreview(p.imagen) || fotos.find((f) => /\.(jpe?g|png)(\?|$)/i.test(String(f))) || fotos.find(aceptada) || (fotos[0] && miniatura(fotos[0]))
+    if (!principal) continue
+    const extras = fotos.filter((f) => f !== principal && aceptada(f)).slice(0, 10).map(urlImagen)
+    const enOferta = base > vigente + 0.009
+    const link = `${SITIO}/p/${codigo.split('/').map(encodeURIComponent).join('/')}/`
+    const tipo = [p.categoria, p.subcategoria].filter(Boolean).join(' > ')
+    const marcaReal = String(marcaProducto(p) || 'HAUSLINE').trim()
+    let titulo = String(nombreProducto(p) || '').trim()
+    if (p.modelo && (!titulo || titulo.toLowerCase() === marcaReal.toLowerCase())) titulo = `${marcaReal} ${p.modelo}`.trim()
+    // Si sigue siendo solo la marca (sin modelo), se le suma el tipo y el código para que no se repita.
+    if (titulo.toLowerCase() === marcaReal.toLowerCase()) titulo = [marcaReal, p.subcategoria || p.categoria, codigo].filter(Boolean).join(' ')
+    titulo = recortar(titulo || codigo, 150)
+    const descripcion = recortar(descripcionProducto(p) || `${titulo}. Envíos a toda Nicaragua.`, 5000)
+    const genero = String(p.categoria || '').toLowerCase() === 'dama' ? 'female' : null
+    items.push([
+      '    <item>',
+      `      <g:id>${xml(codigo)}</g:id>`,
+      `      <g:title>${xml(titulo)}</g:title>`,
+      `      <g:description>${xml(descripcion)}</g:description>`,
+      `      <g:link>${xml(link)}</g:link>`,
+      `      <g:image_link>${xml(urlImagen(principal))}</g:image_link>`,
+      ...extras.map((u) => `      <g:additional_image_link>${xml(u)}</g:additional_image_link>`),
+      '      <g:availability>in stock</g:availability>',
+      '      <g:condition>new</g:condition>',
+      `      <g:price>${precioTarjeta(enOferta ? base : vigente).toFixed(2)} USD</g:price>`,
+      ...(enOferta ? [`      <g:sale_price>${precioTarjeta(vigente).toFixed(2)} USD</g:sale_price>`] : []),
+      `      <g:brand>${xml(marcaReal)}</g:brand>`,
+      '      <g:identifier_exists>no</g:identifier_exists>',
+      `      <g:google_product_category>${xml(categoriaGoogle(p))}</g:google_product_category>`,
+      ...(tipo ? [`      <g:product_type>${xml(tipo)}</g:product_type>`] : []),
+      ...(genero ? [`      <g:gender>${genero}</g:gender>`, '      <g:age_group>adult</g:age_group>'] : []),
+      ...(p.entregaInmediata ? ['      <g:custom_label_0>Entrega inmediata</g:custom_label_0>'] : ['      <g:custom_label_0>Por encargo</g:custom_label_0>']),
+      ...(enOferta ? ['      <g:custom_label_1>Oferta</g:custom_label_1>'] : []),
+      '    </item>',
+    ].join('\n'))
+  }
+  const feed = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n  <channel>\n    <title>HAUSLINE · King of Shoes</title>\n    <link>${SITIO}/</link>\n    <description>Catálogo de productos de HAUSLINE (Nicaragua)</description>\n${items.join('\n')}\n  </channel>\n</rss>\n`
+  if (items.length) {
+    fs.mkdirSync(path.join(raiz, 'feed'), { recursive: true })
+    fs.writeFileSync(path.join(raiz, 'feed', 'productos.xml'), feed, 'utf8')
+    console.log(`✓ feed/productos.xml: ${items.length} productos para Meta y Google`)
+  } else console.warn('⚠ Catálogo de productos: 0 productos, se deja el anterior.')
+} catch (e) {
+  console.warn('⚠ Catálogo de productos no actualizado:', e?.message || e)
+}
 
 // --- RESPALDO DEL CATÁLOGO (para que la tienda nunca se quede sin productos) ---
 // Copia de catalogo_web servida desde el mismo sitio (GitHub Pages / CDN). Si Supabase está
