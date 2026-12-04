@@ -2558,7 +2558,7 @@ function renderCarrito(){
     const meta = Number((promo || proxima || {}).condicion_valor) || 1;
     const pct = promo ? 100 : Math.max(6, Math.min(100, Math.round(unidades / meta * 100)));
     const falta = proxima ? Number(proxima.condicion_valor) - unidades : 0;
-    promoBox.innerHTML = (promo
+    if(promo || proxima) promoBox.innerHTML = (promo
         ? `<p class="cpr-txt">🎉 <b>${textoPromo(promo)}</b> aplicado · ahorra ${formatoPrecio(desc)}</p>`
         : proxima ? `<p class="cpr-txt">Le falta${falta === 1 ? "" : "n"} <b>${falta} producto${falta === 1 ? "" : "s"}</b> para el <b>${textoPromo(proxima)}</b></p>` : "")
       + `<div class="cpr-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${Math.min(unidades, meta)}"><span style="width:${pct}%"></span></div>`
