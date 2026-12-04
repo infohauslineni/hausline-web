@@ -332,6 +332,11 @@ section[aria-labelledby="tit-populares"], #seccionTendencias{ display:none !impo
 .modal-precio{ flex-wrap:wrap; }
 .modal-precio .precio-transfer{ margin-top:6px; font-size:13.5px; }
 #carritoTotal{ text-align:right; }
+/* Carrito: promo por cantidad (3 o más productos = 10% OFF). */
+.carrito-promo{ margin:0 0 10px; padding:10px 12px; border-radius:12px; border:1px dashed #c9b88f; background:#fffaf0; font-size:12.5px; line-height:1.45; color:#5a4a26; text-align:center; }
+.carrito-promo.activa{ border-style:solid; border-color:#bfe6ce; background:#e8f7ee; color:#155e36; }
+.carrito-promo b{ font-weight:700; }
+#carritoTotal .total-antes{ font-size:.8em; font-weight:500; color:#9c958a; margin-right:4px; }
 /* Franja de arriba: descuento por transferencia. */
 .promo-strip{ display:flex; align-items:center; justify-content:center; gap:8px; background:#141110; color:#F4F1EB; text-align:center; padding:9px 16px; font-size:12.5px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; }
 .promo-strip b{ color:#F2D58A; font-weight:700; }

@@ -2482,6 +2482,24 @@ function cerrarPaneles(){
   }
 }
 
+// Promociones automáticas por cantidad (de la base). Se piden una vez; al llegar se repinta el carrito.
+let promosCarrito = null;
+function cargarPromosCarrito(){
+  if(promosCarrito !== null || typeof SUPABASE_URL === "undefined") return;
+  promosCarrito = [];
+  fetch(SUPABASE_URL + "rpc/promociones_activas", { method:"POST", headers:{ "Content-Type":"application/json", apikey:SUPABASE_ANON_KEY, Authorization:"Bearer " + SUPABASE_ANON_KEY }, body:"{}" })
+    .then(r => r.ok ? r.json() : []).then(d => { promosCarrito = Array.isArray(d) ? d.filter(p => p.condicion_tipo === "cantidad") : []; if(promosCarrito.length) renderCarrito(); })
+    .catch(() => {});
+}
+// La mejor promo que ya cumple el carrito y la próxima que le falta (por cantidad de productos).
+function promoCarrito(unidades){
+  const lista = (promosCarrito || []).slice().sort((a, b) => Number(a.condicion_valor) - Number(b.condicion_valor));
+  const ok = lista.filter(p => unidades >= Number(p.condicion_valor)).pop() || null;
+  const proxima = lista.find(p => unidades < Number(p.condicion_valor)) || null;
+  return { ok, proxima };
+}
+function textoPromo(p){ return p.tipo === "porcentaje" ? `${Number(p.valor)}% OFF` : `${formatoPrecio(Number(p.valor))} de descuento`; }
+
 function renderCarrito(){
   const items = leerCarrito();
   const cuerpo = $("#carritoCuerpo");
@@ -2523,7 +2541,21 @@ function renderCarrito(){
   }).join("");
 
   // Total con tarjeta y, debajo, cuánto queda pagando con transferencia.
-  $("#carritoTotal").innerHTML = formatoPrecio(totalCarritoTarjeta()) + avisoTransferencia().replace("precio-transfer", "precio-transfer en-total");
+  cargarPromosCarrito();
+  const unidades = items.reduce((n, i) => n + (Number(i.cantidad) || 1), 0);
+  const { ok: promo, proxima } = promoCarrito(unidades);
+  const bruto = totalCarritoTarjeta();
+  const desc = promo ? (promo.tipo === "porcentaje" ? Math.round(bruto * Number(promo.valor)) / 100 : Math.min(Number(promo.valor), bruto)) : 0;
+  // Total (con tarjeta) ya con la promo; debajo, el aviso del descuento por transferencia.
+  $("#carritoTotal").innerHTML = (desc > 0 ? `<s class="total-antes">${formatoPrecio(bruto)}</s> ` : "") + formatoPrecio(Math.max(0, bruto - desc)) + avisoTransferencia().replace("precio-transfer", "precio-transfer en-total");
+  const promoBox = $("#carritoPromo");
+  if(promoBox){
+    promoBox.hidden = !promo && !proxima;
+    promoBox.innerHTML = promo
+      ? `<b>${textoPromo(promo)}</b> por llevar ${Number(promo.condicion_valor)} o más productos · ahorra ${formatoPrecio(desc)}`
+      : proxima ? `Agregue ${Number(proxima.condicion_valor) - unidades} producto${Number(proxima.condicion_valor) - unidades === 1 ? "" : "s"} más y obtenga <b>${textoPromo(proxima)}</b>` : "";
+    promoBox.classList.toggle("activa", !!promo);
+  }
 
   // La nota del abono se adapta a lo que haya en el carrito.
   const hayEncargo = items.some(i => !i.entregaInmediata);

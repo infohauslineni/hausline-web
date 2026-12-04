@@ -417,9 +417,16 @@
     }
     function metodoTilesHTML(){
       var tr=totalCon("transferencia"), ta=totalCon("tarjeta"), pct=ta>0 ? Math.round((ta-tr)/ta*100) : 0;
-      return '<p class="label" style="margin:2px 0 8px">¿Cómo va a pagar?</p><div class="tiles" data-metodo>'
-        + '<button type="button" class="tile'+(metodo==="transferencia"?" sel":"")+'" data-m="transferencia"><b>Transferencia bancaria</b><small>'+usd(tr)+(pct>0?' · ahorra '+pct+' %':'')+'</small></button>'
-        + '<button type="button" class="tile'+(metodo==="tarjeta"?" sel":"")+'" data-m="tarjeta"><b>Tarjeta de crédito o débito</b><small>'+usd(ta)+' · '+esc(TARJ.marcas)+' (no '+esc(TARJ.noAcepta)+')</small></button></div>';
+      function card(m, titulo, sub, monto, extra){
+        return '<button type="button" class="pm'+(metodo===m?" sel":"")+'" data-m="'+m+'" aria-pressed="'+(metodo===m)+'"><span class="pm-radio"></span>'
+          + '<span class="pm-txt"><b>'+titulo+'</b><small>'+sub+'</small></span>'
+          + '<span class="pm-precio"><b>'+usd(monto)+'</b>'+(extra||'')+'</span></button>';
+      }
+      return '<div class="pm-grid" data-metodo>'
+        + card("transferencia", "Transferencia bancaria", "Le damos las cuentas en el siguiente paso", tr, pct>0 ? '<em class="pm-off">'+pct+'% OFF</em>' : '')
+        + card("tarjeta", "Tarjeta de crédito o débito", esc(TARJ.marcas)+' · link de pago por WhatsApp', ta, '')
+        + '</div>'
+        + (metodo==="tarjeta" ? '<p class="pm-nota">No aceptamos '+esc(TARJ.noAcepta)+'.</p>' : '');
     }
     function sumOpts(){ var t=calc();
       // Transferencia: se muestra el precio de lista y el descuento aparte (no un precio "más bajo" a secas).
@@ -464,8 +471,7 @@
       +   '</div>'
       +   '<div class="panel rv">'
       +     '<h2 class="panel-h">Forma de pago</h2>'
-      +     (TARJ ? (metodoFijo ? '<div data-metodo-fijo class="note" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><span><b>'+(metodo==="tarjeta"?"Pago con tarjeta":"Pago con transferencia")+'</b><br><small>'+(metodo==="tarjeta"?esc(TARJ.marcas)+' · le enviamos el link de pago por WhatsApp':'En el siguiente paso ve las cuentas bancarias')+'</small></span><button type="button" class="cup-ap" data-cambiar-metodo>Cambiar</button></div>' : '')
-              + '<div data-metodos-box'+(metodoFijo?' hidden':'')+'>'+metodoTilesHTML()+'</div>'+(metodoFijo?'':'<p class="panel-sub" style="margin-top:10px">Con tarjeta le enviamos un link de pago por WhatsApp. Con transferencia ve las cuentas en el siguiente paso.</p>')
+      +     (TARJ ? '<p class="label" style="margin:2px 0 8px">¿Cómo va a pagar?</p><div data-metodos-box>'+metodoTilesHTML()+'</div><p class="label" style="margin:16px 0 8px">¿Cuánto paga ahora?</p>'
               : '<p class="panel-sub">Pago por transferencia. En el siguiente paso ve las cuentas.</p>')
       +     '<div data-pago-box>'+pagoTilesHTML()+'</div>'
       +     ''
@@ -517,7 +523,7 @@
       var ap=$("ck").querySelector("[data-apartar]"); if(ap) ap.textContent=usd(calc().anticipo);
       pintarResumen();
     }
-    function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .tile").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); refrescarMetodo(); }); }); }
+    function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .pm").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); refrescarMetodo(); }); }); }
     wireMetodo();
     { var cm=$("ck").querySelector("[data-cambiar-metodo]"); if(cm) cm.addEventListener("click", function(){ var f=$("ck").querySelector("[data-metodo-fijo]"); if(f) f.hidden=true; var bx=$("ck").querySelector("[data-metodos-box]"); if(bx) bx.hidden=false; }); }
     wirePago();
@@ -590,7 +596,7 @@
     if(!ok) return;
     var optin=form.optin&&form.optin.checked;
     var pago=$("ck").querySelector("[data-pago] .sel").getAttribute("data-p");
-    var mSel=$("ck").querySelector("[data-metodo] .sel"); var metodo=(TARJ && mSel && mSel.getAttribute("data-m")==="tarjeta") ? "tarjeta" : "transferencia";
+    var mSel=$("ck").querySelector("[data-metodo] .pm.sel"); var metodo=(TARJ && mSel && mSel.getAttribute("data-m")==="tarjeta") ? "tarjeta" : "transferencia";
     // Para el producto único, la cantidad puede haber cambiado en el form: la guardamos.
     if(!esCarrito && form.cantidad){ pend.opts.cantidad = Math.min(20,Math.max(1,parseInt(form.cantidad.value,10)||1)); }
     if(!esCarrito && form.talla){ pend.opts.talla = form.talla.value.trim(); }
