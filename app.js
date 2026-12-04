@@ -2554,9 +2554,15 @@ function renderCarrito(){
   const promoBox = $("#carritoPromo");
   if(promoBox){
     promoBox.hidden = !promo && !proxima;
-    promoBox.innerHTML = promo
-      ? `<b>${textoPromo(promo)}</b> por llevar ${Number(promo.condicion_valor)} o más productos · ahorra ${formatoPrecio(desc)}`
-      : proxima ? `Agregue ${Number(proxima.condicion_valor) - unidades} producto${Number(proxima.condicion_valor) - unidades === 1 ? "" : "s"} más y obtenga <b>${textoPromo(proxima)}</b>` : "";
+    // Barrita: cuánto lleva de lo que pide la promo (llena = ya tiene el descuento).
+    const meta = Number((promo || proxima || {}).condicion_valor) || 1;
+    const pct = promo ? 100 : Math.max(6, Math.min(100, Math.round(unidades / meta * 100)));
+    const falta = proxima ? Number(proxima.condicion_valor) - unidades : 0;
+    promoBox.innerHTML = (promo
+        ? `<p class="cp-txt">🎉 <b>${textoPromo(promo)}</b> aplicado · ahorra ${formatoPrecio(desc)}</p>`
+        : proxima ? `<p class="cp-txt">Le falta${falta === 1 ? "" : "n"} <b>${falta} producto${falta === 1 ? "" : "s"}</b> para el <b>${textoPromo(proxima)}</b></p>` : "")
+      + `<div class="cp-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${Math.min(unidades, meta)}"><span style="width:${pct}%"></span></div>`
+      + `<p class="cp-pie"><span>${Math.min(unidades, meta)} de ${meta} productos</span><span>${textoPromo(promo || proxima)}</span></p>`;
     promoBox.classList.toggle("activa", !!promo);
   }
 
