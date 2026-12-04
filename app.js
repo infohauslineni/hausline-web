@@ -2463,6 +2463,9 @@ function pedirProductoWhatsApp(metodoPago){
 // PANELES (carrito / favoritos)
 // ============================================================
 
+// Al agregar algo se abre el carrito: el cliente ve lo que lleva y cuánto le falta para el descuento.
+function verCarritoAlAgregar(){ setTimeout(() => { renderCarrito(); abrirPanel("#panelCarrito"); }, 250); }
+
 function abrirPanel(id){
   $("#panelFondo").classList.add("activo");
   const panel = $(id);
@@ -2631,6 +2634,7 @@ document.addEventListener("click", e => {
         animarContador("[data-contador-carrito]");
         btnAgregar.classList.add("ok");
         setTimeout(() => btnAgregar.classList.remove("ok"), 900);
+        verCarritoAlAgregar();
       }
     }
     return;
@@ -2998,6 +3002,7 @@ $("#btnAgregarCarrito").addEventListener("click", () => {
   } else {
     animarContador("[data-contador-carrito]");
     mostrarAviso("Agregado al carrito");
+    verCarritoAlAgregar();
   }
 });
 
