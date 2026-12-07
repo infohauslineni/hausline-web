@@ -634,8 +634,23 @@
   var EN_PREPARACION = { pedido_confirmado: 1, en_preparacion: 1, control_calidad: 1 };
   function esPrep(h) { return h.estado_codigo ? (h.estado_codigo === "en_preparacion" || h.estado_codigo === "control_calidad") : /prepar|calidad/i.test(String(h.estado || "")); }
   function esConfirmado(h) { return h.estado_codigo ? h.estado_codigo === "pedido_confirmado" : /confirm/i.test(String(h.estado || "")); }
+  // Aviso de temporada alta (retrasos por Navidad). Fechas en hora de Nicaragua.
+  var AVISO_TEMPORADA = { desde: "2026-12-07", hasta: "2027-01-15" };
+  function hoyNicaragua() { return new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10); }
+  function avisoTemporadaHTML() {
+    var hoy = hoyNicaragua();
+    if (hoy < AVISO_TEMPORADA.desde || hoy > AVISO_TEMPORADA.hasta) return "";
+    return '<div class="cta-card cta-pad cta-demora">' +
+      '<p class="cta-demora-t">Temporada alta navideña</p>' +
+      '<p class="cta-nota" style="margin:6px 0 0;line-height:1.55">Por la temporada alta y las festividades navideñas, las paqueterías y aduanas están trabajando con un volumen mayor al habitual y algunos pedidos presentan retrasos. Su pedido sigue en proceso y le avisaremos de cada avance. Le agradecemos su paciencia y comprensión.</p></div>';
+  }
   async function avisoTiempos(p) {
     if (!p || p.estado_codigo === "entregado" || p.estado_codigo === "cancelado") return "";
+    // Solo pedidos que todavía vienen en camino (ya disponibles en Nicaragua no se retrasan).
+    var temporada = /^(disponible_entrega|pagado|empaquetado)$/.test(p.estado_codigo || "") ? "" : avisoTemporadaHTML();
+    return temporada + await avisoTiemposProducto(p);
+  }
+  async function avisoTiemposProducto(p) {
     var codigos = (p.productos || []).map(function (o) { return String(o.codigo || "").trim().toUpperCase(); }).filter(Boolean);
     var datos = codigos.length ? await datosCatalogo(codigos) : [];
     // Días que tomó / lleva la preparación según el historial.

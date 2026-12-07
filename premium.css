@@ -342,6 +342,9 @@ section[aria-labelledby="tit-populares"], #seccionTendencias{ display:none !impo
 .carrito-promo.activa .cpr-barra span{ background:linear-gradient(90deg,#2f9e62,#4cc283); }
 .carrito-promo b{ font-weight:700; }
 #carritoTotal .total-antes{ font-size:.8em; font-weight:500; color:#9c958a; margin-right:4px; }
+/* Aviso de temporada alta (retrasos por Navidad). */
+.aviso-temporada{ background:#F4EBDD; color:#4a3b22; text-align:center; padding:8px 16px; font-size:12.5px; line-height:1.45; border-bottom:1px solid #e6d8bf; }
+.aviso-temporada b{ font-weight:600; }
 /* Franja de arriba: descuento por transferencia. */
 .promo-strip{ display:flex; align-items:center; justify-content:center; gap:8px; background:#141110; color:#F4F1EB; text-align:center; padding:9px 16px; font-size:12.5px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; }
 .promo-strip b{ color:#F2D58A; font-weight:700; }

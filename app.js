@@ -3243,7 +3243,17 @@ function pedirScript(archivo, listo){
 
 // Franja negra de arriba (todas las páginas de la tienda): el descuento por pagar con
 // transferencia. Reemplaza la franja de Navidad.
+// Aviso de temporada alta (retrasos por Navidad), arriba de todo. Fechas en hora de Nicaragua.
+function renderAvisoTemporada(){
+  const hoy = new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
+  if(hoy < "2026-12-07" || hoy > "2027-01-15" || document.querySelector(".aviso-temporada")) return;
+  const div = document.createElement("div");
+  div.className = "aviso-temporada"; div.setAttribute("role", "note");
+  div.innerHTML = "<b>Temporada alta navideña:</b> algunos pedidos presentan retrasos. Gracias por su paciencia.";
+  document.body.insertBefore(div, document.body.firstChild);
+}
 function renderFranjaPromo(){
+  renderAvisoTemporada();
   if(document.querySelector(".promo-strip") || typeof HAUSLINE_TARJETA === "undefined" || !HAUSLINE_TARJETA.activo) return;
   const div = document.createElement("div");
   div.className = "promo-strip"; div.setAttribute("role", "note");
