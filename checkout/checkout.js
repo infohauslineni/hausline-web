@@ -245,7 +245,7 @@
     // Aviso de demora extendida (producto de un proveedor que tarda más).
     var demora = (o.demora && typeof textoAvisoDemora==="function") ? '<div class="sum-row" style="margin-top:8px;display:block;padding:10px 12px;border:1px solid #f0c36d;background:#fff7e6;border-radius:10px;font-size:12.5px;line-height:1.5;color:#6b4a0c">⏳ '+esc(textoAvisoDemora(o.demora))+'</div>' : '';
     return '<div class="sumcard rv"><h3 class="sum-h">Su pedido</h3>'+filas+'<div class="sum-sep"></div>'+rows+dias+demora+juntos+grand+pill+code
-      + '<div class="sum-trust"><span>'+ICON.shield+' Compra protegida</span><span>'+ICON.truck+' Seguimiento en vivo</span></div></div>';
+      + '<div class="sum-trust"><span>'+ICON.shield+' Garantía de fábrica</span><span>'+ICON.truck+' Seguimiento en vivo</span></div></div>';
   }
 
   // ---- Lectura de solicitudes ----

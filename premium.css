@@ -342,6 +342,13 @@ section[aria-labelledby="tit-populares"], #seccionTendencias{ display:none !impo
 .carrito-promo.activa .cpr-barra span{ background:linear-gradient(90deg,#2f9e62,#4cc283); }
 .carrito-promo b{ font-weight:700; }
 #carritoTotal .total-antes{ font-size:.8em; font-weight:500; color:#9c958a; margin-right:4px; }
+/* Garantía en la ficha del producto. */
+.garantia-ficha{ list-style:none; margin:16px 0 4px; padding:14px 16px; border:1px solid var(--borde,#E7E3DC); border-radius:14px; background:#fffdf9; display:grid; gap:10px; }
+.garantia-ficha li{ display:flex; align-items:flex-start; gap:10px; font-size:12.5px; line-height:1.45; color:#6B655C; }
+.garantia-ficha li b{ color:#171310; font-weight:600; }
+.garantia-ficha svg{ flex:none; width:18px; height:18px; margin-top:1px; fill:none; stroke:#171310; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.garantia-ficha .garantia-link{ padding-left:28px; }
+.garantia-ficha .garantia-link a{ color:#171310; font-size:12px; text-underline-offset:3px; }
 /* Aviso de temporada alta (retrasos por Navidad). */
 .aviso-temporada{ background:#F4EBDD; color:#4a3b22; text-align:center; padding:8px 16px; font-size:12.5px; line-height:1.45; border-bottom:1px solid #e6d8bf; }
 .aviso-temporada b{ font-weight:600; }
