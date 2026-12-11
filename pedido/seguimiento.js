@@ -42,6 +42,31 @@
   };
   var TRANSITO = { etiqueta_creada: 1, despachado: 1, transito_internacional: 1, recibido_estados_unidos: 1, transito_nicaragua: 1 };
 
+  /* ---------------- Producto ORIGINAL (comprado en una tienda en línea) ----------------
+     No pasa por control de calidad: la etapa de preparación es la compra en la tienda oficial,
+     y el cliente ve la tienda, el número de pedido que dio la tienda y su rastreo. */
+  var STEPS_ORIGINAL = ["Pedido recibido", "Pedido confirmado", "Compra en tienda oficial", "En tránsito", "Llegó a Nicaragua", "Listo para entregar", "Entregado"];
+  var STEP_INDEX_ORIGINAL = {
+    pedido_confirmado: 1, en_preparacion: 2, control_calidad: 2,
+    etiqueta_creada: 3, despachado: 3, transito_internacional: 3, recibido_estados_unidos: 3, transito_nicaragua: 3,
+    llego_nicaragua: 4, disponible_entrega: 5, empaquetado: 5, pagado: 5, entregado: 6,
+  };
+  function pasos(p) { return p.original ? STEPS_ORIGINAL : STEPS; }
+  function indice(p) { var m = p.original ? STEP_INDEX_ORIGINAL : STEP_INDEX; return m[p.estado_codigo] != null ? m[p.estado_codigo] : 0; }
+  // Índice de "En tránsito": desde ahí se cuentan los días que faltan.
+  function indiceTransito(p) { return p.original ? 3 : 4; }
+  // Nota de la etapa. En un original, la nota genérica de preparación/calidad se cambia por la de
+  // la compra en la tienda (una nota escrita a mano en el panel se respeta).
+  function notaEtapa(p) {
+    var nota = deUsted(p.notas_publicas);
+    var o = p.original;
+    if (o && (p.estado_codigo === "en_preparacion" || p.estado_codigo === "control_calidad") && (!nota || nota === NOTA.en_preparacion || nota === NOTA.control_calidad)) {
+      var tienda = o.tienda || "la tienda oficial";
+      return o.pedido_tienda ? "Ya compramos su producto original en " + tienda + "." : "Estamos comprando su producto original en " + tienda + ".";
+    }
+    return nota || NOTA[p.estado_codigo] || "";
+  }
+
   // Etiqueta del historial → una de las etapas públicas (igual que antes).
   function normalizarHistorial(label) {
     var v = String(label || "").toLowerCase();
@@ -155,12 +180,21 @@
     var r = await Promise.all([
       conReintento(async function () { var x = await C.sb.rpc("obtener_pedido_publico", { p_codigo: cod }); if (x.error) throw x.error; return x; }, esperas),
       fotos(cod, silencioso, esperas),
+      original(cod),
     ]);
     if (!r[0].data) return null;
     // En la actualización automática, si las fotos no cargaron se deja la pantalla como está
     // (si no, se repintaría el pedido sin sus fotos).
     if (r[1] === null) { if (silencioso) throw new Error("Load failed (fotos)"); r[1] = []; }
-    return Object.assign(ocultarInterno(r[0].data), { imagenes: r[1] });
+    return Object.assign(ocultarInterno(r[0].data), { imagenes: r[1], original: r[2] });
+  }
+  // Datos del producto original (tienda, nº de pedido y rastreo). Si no responde, el seguimiento
+  // se muestra igual, como un pedido normal. null = no es original (o no se pudo saber).
+  async function original(cod) {
+    try {
+      var x = await C.sb.rpc("pedido_original_publico", { p_codigo: cod });
+      return !x.error && x.data && x.data.original ? x.data : null;
+    } catch (e) { return null; }
   }
   // Si el servidor de fotos no responde, el seguimiento se muestra igual (sin fotos). null = no cargaron.
   async function fotos(cod, silencioso, esperas) {
@@ -236,19 +270,20 @@
     if (p.estado_codigo === "cancelado") {
       return '<div class="cta-card cta-pad"><h2 class="seg-estado"><i class="rojo"></i>Pedido cancelado</h2><p class="cta-nota" style="margin-top:6px">' + esc(deUsted(p.notas_publicas) || NOTA.cancelado) + " Si tiene dudas, escríbanos por WhatsApp.</p></div>";
     }
-    var idx = STEP_INDEX[p.estado_codigo] != null ? STEP_INDEX[p.estado_codigo] : 0;
+    var steps = pasos(p);
+    var idx = indice(p);
     var entregado = p.estado_codigo === "entregado";
     var num = idx + 1;
-    var pct = entregado ? 100 : Math.round((num / STEPS.length) * 100);
+    var pct = entregado ? 100 : Math.round((num / steps.length) * 100);
     var clave = fechaClave(p);
-    var dias = clave && !entregado && idx >= 4 ? diasHasta(clave) : null;
+    var dias = clave && !entregado && idx >= indiceTransito(p) ? diasHasta(clave) : null;
     var sub = entregado ? "¡Gracias por su compra!" : dias != null ? (dias > 1 ? "Faltan aproximadamente " + dias + " días" : dias === 1 ? "Llega mañana" : dias === 0 ? "Llega hoy" : "En camino, muy pronto") : "La fecha es estimada y puede variar.";
     return '<div class="cta-card cta-pad">' +
-      '<div style="display:flex;align-items:center;gap:8px"><h2 class="seg-estado">' + esc(STEPS[idx]) + "</h2>" +
+      '<div style="display:flex;align-items:center;gap:8px"><h2 class="seg-estado">' + esc(steps[idx]) + "</h2>" +
       '<span class="seg-pill' + (entregado ? "" : " vivo") + '">' + (entregado ? "✓ Entregado" : "<i></i>En curso") + "</span></div>" +
-      '<p class="cta-nota" style="margin-top:4px">' + esc(deUsted(p.notas_publicas) || NOTA[p.estado_codigo] || "") + "</p>" +
+      '<p class="cta-nota" style="margin-top:4px">' + esc(notaEtapa(p)) + "</p>" +
       '<div class="seg-barra" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + Math.max(6, pct) + '%"></i></div>' +
-      '<p class="cta-nota" style="margin-top:6px;font-size:12px">Etapa ' + num + " de " + STEPS.length + " · " + pct + "% del proceso</p>" +
+      '<p class="cta-nota" style="margin-top:6px;font-size:12px">Etapa ' + num + " de " + steps.length + " · " + pct + "% del proceso</p>" +
       '<div class="seg-fecha"><div><p class="cta-eyebrow" style="color:var(--texto)">' + (entregado ? "Entregado el" : "Entrega estimada") + "</p>" +
       '<b>' + esc(clave ? C.fecha(clave) : "Por confirmar") + "</b><span>" + esc(sub) + "</span></div>" +
       (dias != null && dias >= 0 && !entregado ? '<span class="seg-dias"><b>' + (dias === 0 ? "¡Hoy!" : dias) + "</b>" + (dias > 0 ? "<small>" + (dias === 1 ? "día" : "días") + "</small>" : "") + "</span>" : "") + "</div>" +
@@ -314,7 +349,7 @@
     if (!g.length) return "";
     var items = (p && p.productos) || [];
     var porProducto = items.length > 1 && g.some(function (f) { return f.item; });
-    return '<section class="cta-sec"><h2 class="cta-sec-h">Fotos de su pedido</h2><div class="cta-card cta-pad"><p class="cta-nota" style="margin:0 0 10px">Fotos reales de ' + (porProducto ? "cada producto" : "su producto") + ' en control de calidad y cada etapa. Toque una para verla en grande.</p>' +
+    return '<section class="cta-sec"><h2 class="cta-sec-h">Fotos de su pedido</h2><div class="cta-card cta-pad"><p class="cta-nota" style="margin:0 0 10px">Fotos reales de ' + (porProducto ? "cada producto" : "su producto") + ' ' + (p && p.original ? "en cada etapa" : "en control de calidad y cada etapa") + '. Toque una para verla en grande.</p>' +
       (porProducto ? fotosPorProducto(g, items) : g.length === 1
         ? '<button type="button" class="seg-foto-unica" data-foto="0" aria-label="Ver foto ampliada"><img src="' + esc(g[0].url) + '" alt="' + esc(g[0].titulo) + '"><span>' + esc(g[0].titulo) + "</span></button>"
         : '<div class="cta-fotos">' + g.map(botonFoto).join("") + "</div>") +
@@ -322,13 +357,28 @@
   }
   function tarjetaEtapas(p) {
     if (p.estado_codigo === "cancelado") return "";
-    var idx = STEP_INDEX[p.estado_codigo] != null ? STEP_INDEX[p.estado_codigo] : 0;
+    var idx = indice(p);
     var entregado = p.estado_codigo === "entregado";
-    return '<section class="cta-sec"><h2 class="cta-sec-h">Estado del pedido</h2><div class="cta-card cta-pad"><ol class="cta-pasos">' + STEPS.map(function (s, i) {
+    return '<section class="cta-sec"><h2 class="cta-sec-h">Estado del pedido</h2><div class="cta-card cta-pad"><ol class="cta-pasos">' + pasos(p).map(function (s, i) {
       var clase = i < idx || (entregado && i === idx) ? "hecho" : i === idx ? "actual" : "";
       return '<li class="cta-paso ' + clase + '"><span class="n" aria-hidden="true">' + (clase === "hecho" ? "✓" : "") + "</span>" + esc(s) + (clase === "actual" ? '<span class="cta-nota" style="margin:0 0 0 auto">En curso</span>' : "") + "</li>";
     }).join("") + "</ol></div></section>";
   }
+  // Producto original: de qué tienda es, el número de pedido que dio la tienda y su rastreo.
+  function tarjetaOriginal(p) {
+    var o = p.original;
+    if (!o || p.estado_codigo === "cancelado") return "";
+    var kv = function (k, v) { return v ? '<div class="cta-kv"><span>' + esc(k) + "</span><b>" + esc(v) + "</b></div>" : ""; };
+    var url = /^https:\/\//i.test(String(o.url_rastreo || "")) ? String(o.url_rastreo) : null;
+    var tienda = o.tienda || "la tienda oficial";
+    return '<section class="cta-sec"><h2 class="cta-sec-h">Producto original</h2><div class="cta-card cta-pad">' +
+      '<p class="cta-nota" style="margin:0 0 10px">Su producto es original: lo compramos para usted en ' + esc(tienda) + ", sin pasar por control de calidad." +
+      (o.pedido_tienda ? "" : " Aquí verá el número de pedido de la tienda en cuanto lo compremos.") + "</p>" +
+      kv("Tienda", o.tienda) + kv("Nº de pedido de la tienda", o.pedido_tienda) + kv("Rastreo de la tienda", o.rastreo) +
+      (url ? '<a class="cta-btn linea" style="margin-top:12px" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Rastrear el envío de la tienda</a>' : "") +
+      "</div></section>";
+  }
+
   function tarjetaDetalle(p) {
     var it = (p.productos || [])[0];
     return '<section class="cta-sec"><h2 class="cta-sec-h">Detalle del pedido</h2><div class="cta-card cta-pad">' +
@@ -346,7 +396,7 @@
     main.innerHTML =
       '<a class="cta-link seg-volver" href="/pedido/">‹ Consultar otro pedido</a>' +
       tarjetaPedido(p) + '<div style="margin-top:12px">' + tarjetaEstado(p) + "</div>" + '<div id="segDemora"></div>' +
-      (cancelado ? "" : tarjetaFotos(g, p)) + tarjetaEtapas(p) + tarjetaDetalle(p) +
+      tarjetaOriginal(p) + (cancelado ? "" : tarjetaFotos(g, p)) + tarjetaEtapas(p) + tarjetaDetalle(p) +
       '<section class="cta-sec"><div class="cta-card cta-pad"><p style="margin:0;font-weight:600">Todos sus pedidos en un solo lugar</p><p class="cta-nota" style="margin-top:4px">Opcional: cree su cuenta gratis con el mismo correo de su compra y verá todos sus pedidos juntos, desde cualquier teléfono.</p><a class="cta-btn linea" style="margin-top:12px" href="/cuenta/pedido/?id=' + encodeURIComponent(p.codigo) + '">Ir a Mi cuenta</a></div></section>' +
       '<section class="cta-sec"><div class="cta-card cta-pad seg-ayuda"><p style="margin:0;font-weight:600">¿Necesita ayuda con su pedido?</p><p class="cta-nota" style="margin-top:4px">Nuestro equipo está listo para ayudarle.</p><a class="cta-btn" style="margin-top:12px" href="' + C.linkWhatsApp("Hola, necesito ayuda con mi pedido " + p.codigo + ".") + '" target="_blank" rel="noopener noreferrer">WhatsApp HAUSLINE</a></div></section>';
     void avisoDemora(p)

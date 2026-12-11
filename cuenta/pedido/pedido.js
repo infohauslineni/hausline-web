@@ -13,7 +13,7 @@
   var PIN = '<svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;flex:none;margin-top:2px" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
   var WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35M12.05 21.5a9.4 9.4 0 0 1-4.8-1.31l-.34-.2-3.57.93.95-3.48-.22-.36a9.4 9.4 0 0 1-1.44-5.02c0-5.2 4.24-9.43 9.44-9.43a9.4 9.4 0 0 1 9.43 9.44c0 5.2-4.24 9.43-9.44 9.43m8.03-17.46A11.3 11.3 0 0 0 12.05.7C5.8.7.7 5.8.7 12.05c0 2 .52 3.95 1.52 5.66L.6 23.6l6.03-1.58a11.3 11.3 0 0 0 5.42 1.38c6.25 0 11.34-5.09 11.35-11.35 0-3.03-1.18-5.88-3.33-8.02"/></svg>';
 
-  var estado = { p: null, dirs: [], tarifas: [], entrega: null, elegida: null, urls: [], rb: null };
+  var estado = { p: null, dirs: [], tarifas: [], entrega: null, elegida: null, urls: [], rb: null, orig: null };
 
   function noEncontrado() {
     main.innerHTML = '<div class="cta-card cta-vacio" style="margin-top:6px"><p style="font-weight:600;font-size:17px">No encontramos el pedido ' + esc(codigo) + " en su cuenta</p>" +
@@ -50,13 +50,44 @@
   var disponible = function (p) { return p.estado_codigo === "disponible_entrega" || p.estado_codigo === "pagado"; };
   function linkSeguro(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : null; }
 
+  // Pedido de producto ORIGINAL (comprado para el cliente en una tienda oficial en línea): no hay
+  // fabricación ni control de calidad; esa etapa es "Compra en tienda oficial" y se muestran los
+  // datos de la compra. Si la función aún no existe en la base, el pedido se ve como siempre.
+  var COMPRA_ORIGINAL = "Compra en tienda oficial";
+  async function cargarOriginal() {
+    try {
+      var x = await C.sb.rpc("pedido_original_publico", { p_codigo: codigo });
+      return !x.error && x.data && x.data.original ? x.data : null;
+    } catch (e) { return null; }
+  }
+  function etiquetaEtapa(e) {
+    return estado.orig && (e.id === "fabricacion" || e.id === "calidad") ? COMPRA_ORIGINAL : e.label;
+  }
+
   function progreso(estadoCodigo) {
     var e = C.etapa(estadoCodigo);
     if (e.id === "cancelado") return '<p class="cta-sub" style="margin:0">Este pedido fue cancelado. Si tiene dudas, escríbanos por WhatsApp.</p>';
-    return '<ol class="cta-pasos">' + C.ETAPAS.map(function (paso, i) {
-      var clase = i < e.indice || e.id === "entregado" ? "hecho" : i === e.indice ? "actual" : "";
-      return '<li class="cta-paso ' + clase + '"><span class="n" aria-hidden="true">' + (clase === "hecho" ? "✓" : "") + "</span>" + esc(paso.label) + (clase === "actual" ? '<span class="cta-nota" style="margin:0 0 0 auto">Actual</span>' : "") + "</li>";
+    var etapas = estado.orig ? C.ETAPAS.filter(function (x) { return x.id !== "calidad"; }) : C.ETAPAS;
+    var id = estado.orig && e.id === "calidad" ? "fabricacion" : e.id;
+    var actual = 0;
+    etapas.forEach(function (x, i) { if (x.id === id) actual = i; });
+    return '<ol class="cta-pasos">' + etapas.map(function (paso, i) {
+      var clase = i < actual || e.id === "entregado" ? "hecho" : i === actual ? "actual" : "";
+      return '<li class="cta-paso ' + clase + '"><span class="n" aria-hidden="true">' + (clase === "hecho" ? "✓" : "") + "</span>" + esc(etiquetaEtapa(paso)) + (clase === "actual" ? '<span class="cta-nota" style="margin:0 0 0 auto">Actual</span>' : "") + "</li>";
     }).join("") + "</ol>";
+  }
+
+  function seccionOriginal(p) {
+    var o = estado.orig;
+    if (!o || p.estado_codigo === "cancelado") return "";
+    var kv = function (k, v) { return v ? '<div class="cta-kv"><span>' + esc(k) + "</span><b>" + esc(v) + "</b></div>" : ""; };
+    var url = /^https:\/\//i.test(String(o.url_rastreo || "")) ? String(o.url_rastreo) : null;
+    return '<section class="cta-sec"><h2 class="cta-sec-h">Producto original</h2><div class="cta-card cta-pad">' +
+      '<p class="cta-nota" style="margin:0 0 10px">Su producto es original: lo compramos para usted en ' + esc(o.tienda || "la tienda oficial") + ", sin pasar por control de calidad." +
+      (o.pedido_tienda ? "" : " Aquí verá el número de pedido de la tienda en cuanto lo compremos.") + "</p>" +
+      kv("Tienda", o.tienda) + kv("Nº de pedido de la tienda", o.pedido_tienda) + kv("Rastreo de la tienda", o.rastreo) +
+      (url ? '<a class="cta-btn linea" style="margin-top:12px" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Rastrear el envío de la tienda</a>' : "") +
+      "</div></section>";
   }
   function entregaEstimada(p) {
     var e = C.etapa(p.estado_codigo);
@@ -95,6 +126,8 @@
       var f = C.img(o.imagen);
       var detalle = [o.talla ? "Talla " + o.talla : null, o.color ? String(o.color).toUpperCase() : null, o.cantidad > 1 ? "×" + o.cantidad : null].filter(Boolean).join(" · ");
       var ei = ESTADO_ITEM[o.estado_item || "pendiente"] || ESTADO_ITEM.pendiente;
+      if (estado.orig && (o.estado_item || "pendiente") === "pendiente") ei = { label: "En compra", ok: false };
+      else if (estado.orig && o.estado_item === "recibido") ei = { label: "Recibido", ok: true };
       var qc = fotosDe(o.id);
       return '<div class="cta-item" style="align-items:flex-start"><span class="cta-foto">' + (f ? '<img src="' + esc(f) + '" alt="" loading="lazy">' : CAJA) + '</span><div style="min-width:0;flex:1"><b style="display:block;font-weight:600">' + esc(o.marca || "") + '</b><span class="cta-prod" style="margin:0;white-space:normal">' + esc(o.producto || "") + "</span>" +
         (detalle ? '<span class="cta-prod" style="margin:0;color:var(--texto-3)">' + esc(detalle) + "</span>" : "") +
@@ -102,7 +135,7 @@
         (qc.length ? '<span class="cta-prod" style="margin:4px 0 0;color:var(--texto-2);white-space:normal">📷 ' + qc.length + (qc.length === 1 ? " foto" : " fotos") + " de control de calidad abajo</span>" : "") + "</div>" +
         (o.precio_unitario != null ? '<b style="font-weight:500;font-size:13px;white-space:nowrap">' + esc(C.monto(o.precio_unitario * (o.cantidad || 1), p.moneda)) + "</b>" : "") + "</div>";
     }).join("") +
-      (enCamino ? '<div class="cta-aviso-juntos">📦 <span>Su pedido tiene ' + items.length + " productos: se envían <b>todos juntos una vez que estén fabricados y revisados</b>. Le avisaremos una vez despachados.</span></div>" : "") : "";
+      (enCamino ? '<div class="cta-aviso-juntos">📦 <span>Su pedido tiene ' + items.length + " productos: se envían <b>todos juntos una vez que " + (estado.orig ? "estén todos comprados" : "estén fabricados y revisados") + "</b>. Le avisaremos una vez despachados.</span></div>" : "") : "";
     return '<div class="cta-card cta-pad"><div style="display:flex;gap:16px;align-items:center">' +
       '<span class="cta-foto" style="width:96px;height:96px">' + (foto ? '<img src="' + esc(foto) + '" alt="" loading="lazy">' : CAJA) + "</span>" +
       '<div style="min-width:0;flex:1">' + (items.length > 1
@@ -111,7 +144,7 @@
           (det ? '<span class="cta-prod" style="margin:0;color:var(--texto-3)">' + esc(det) + "</span>" : "")) +
       '<span class="cta-prod" style="margin:0;color:var(--texto-3)">Pedido #' + esc(p.codigo) + "</span>" +
       (p.total != null ? '<b style="display:block;font-weight:600;margin-top:2px">' + esc(C.monto(p.total, p.moneda)) + "</b>" : "") +
-      '<span class="cta-estado' + (e.id === "cancelado" ? " cancelado" : "") + '" style="background:' + (e.id === "cancelado" ? "var(--rojo-bg)" : "var(--verde-bg)") + ';padding:4px 10px;border-radius:999px"><i></i>' + esc(disponible(p) ? "Disponible para entrega" : e.label) + "</span>" +
+      '<span class="cta-estado' + (e.id === "cancelado" ? " cancelado" : "") + '" style="background:' + (e.id === "cancelado" ? "var(--rojo-bg)" : "var(--verde-bg)") + ';padding:4px 10px;border-radius:999px"><i></i>' + esc(disponible(p) ? "Disponible para entrega" : etiquetaEtapa(e)) + "</span>" +
       "</div></div>" + (otros ? '<div style="margin-top:12px;border-top:1px solid var(--borde);padding-top:12px">' + otros + "</div>" : "") + "</div>";
   }
 
@@ -153,6 +186,7 @@
       if (p.notas_publicas && e.id !== "cancelado") html += '<p class="cta-sub" style="font-size:14px;margin-top:14px">' + esc(p.notas_publicas) + "</p>";
       html += seccionFotos(p);
       html += '<section class="cta-sec"><h2 class="cta-sec-h">Progreso</h2><div class="cta-card cta-pad">' + progreso(p.estado_codigo) + "</div></section>";
+      html += seccionOriginal(p);
       // El tracking de Everest (Miami → Nicaragua) no se le muestra al cliente.
       var tray = (p.trayectos || []).filter(function (t) { return t.tracking && !/everest/i.test(String(t.transportista || "")); });
       if (e.id !== "entregado" && e.id !== "cancelado") {
@@ -165,7 +199,7 @@
       var hist = (p.historial || []).slice().reverse();
       if (hist.length) {
         html += '<section class="cta-sec"><h2 class="cta-sec-h">Historial</h2><div class="cta-card cta-pad"><ol class="cta-hist">' + hist.map(function (h) {
-          return '<li><time datetime="' + esc(h.fecha) + '">' + esc(C.fecha(h.fecha)) + '</time><span><b style="font-weight:600">' + esc(C.etapa(h.estado_codigo).label) + "</b>" + (h.nota ? "<small>" + esc(h.nota) + "</small>" : "") + "</span></li>";
+          return '<li><time datetime="' + esc(h.fecha) + '">' + esc(C.fecha(h.fecha)) + '</time><span><b style="font-weight:600">' + esc(etiquetaEtapa(C.etapa(h.estado_codigo))) + "</b>" + (h.nota ? "<small>" + esc(h.nota) + "</small>" : "") + "</span></li>";
         }).join("") + "</ol></div></section>";
       }
     }
@@ -402,8 +436,9 @@
     if (!p2) return;
     var ent2 = disponible(p2) ? await C.entrega(codigo) : null;
     var rb2 = await C.reembolso(codigo);
-    if (JSON.stringify(p2) === JSON.stringify(estado.p) && JSON.stringify(ent2) === JSON.stringify(estado.entrega) && JSON.stringify(rb2) === JSON.stringify(estado.rb)) return;
-    estado.rb = rb2;
+    var orig2 = await cargarOriginal();
+    if (JSON.stringify(p2) === JSON.stringify(estado.p) && JSON.stringify(ent2) === JSON.stringify(estado.entrega) && JSON.stringify(rb2) === JSON.stringify(estado.rb) && JSON.stringify(orig2) === JSON.stringify(estado.orig)) return;
+    estado.rb = rb2; estado.orig = orig2;
     var fotosAntes = JSON.stringify(estado.p.fotos || []);
     if (disponible(p2) && !disponible(estado.p)) {
       var r = await Promise.all([C.direcciones().catch(function () { return []; }), C.tarifas()]);
@@ -433,8 +468,9 @@
         disponible(p) ? C.tarifas() : Promise.resolve([]),
         disponible(p) ? C.entrega(codigo) : Promise.resolve(null),
         C.reembolso(codigo),
+        cargarOriginal(),
       ]);
-      estado.rb = extra[4];
+      estado.rb = extra[4]; estado.orig = extra[5];
       estado.urls = extra[0]; estado.dirs = extra[1]; estado.tarifas = extra[2]; estado.entrega = extra[3];
       var pedida = C.param("direccion");
       var previa = estado.entrega && estado.entrega.direccion ? estado.entrega.direccion.id : null;
