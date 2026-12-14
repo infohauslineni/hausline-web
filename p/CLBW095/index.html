@@ -110,7 +110,7 @@
   <link rel="stylesheet" href="vitrina.css?v=20261103a">
 <link rel="stylesheet" href="halloween.css?v=20261028b">
 <link rel="stylesheet" href="navidad.css?v=20261028a">
-<link rel="stylesheet" href="premium.css?v=20261213a">
+<link rel="stylesheet" href="premium.css?v=20261213b">
 <link rel="stylesheet" href="inicio-secciones.css?v=20261127a">
 <script defer src="fotos.js?v=20261110a"></script>
 
@@ -128,7 +128,7 @@
   <script defer src="favoritos.js?v=20261203a"></script>
   <script defer src="carrito.js?v=20261213a"></script>
   <script defer src="supabase-views.js?v=20260929"></script>
-  <script defer src="app.js?v=20261213a"></script>
+  <script defer src="app.js?v=20261213b"></script>
   <script defer src="vitrina.js?v=20261203a"></script>
   <script defer src="inicio-secciones.js?v=20261110a"></script>
   <script defer src="busqueda-ux.js?v=20261203a"></script>
@@ -781,7 +781,11 @@
             </button>
           </div>
           <p class="selector-titulo" style="margin:-4px 0 9px;"><span id="tallasNota"></span></p>
-          <div class="opciones" id="opcionesTallas"></div>
+          <button class="talla-btn" id="btnAbrirTallas" type="button" aria-expanded="false" aria-controls="opcionesTallas">
+            <span id="tallaElegida">Seleccione su talla</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="opciones tallas-panel" id="opcionesTallas" hidden></div>
           <p class="selector-aviso">Seleccione una talla para continuar.</p>
         </div>
 
@@ -800,24 +804,27 @@
           </div>
         </div>
 
-        <div class="modal-acciones">
-          <button class="btn-whatsapp" id="btnWhatsappProducto" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-            Comprar
+        <div class="compra">
+          <button class="btn-compra" id="btnWhatsappProducto" type="button">
+            <span class="bc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+            <span class="bc-tx"><b data-bc-titulo>Comprar</b><small data-bc-sub></small></span>
+            <span class="bc-fin"><em data-bc-chip hidden></em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
           </button>
+          <button class="btn-compra claro" id="btnPagarTarjeta" type="button" hidden>
+            <span class="bc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></span>
+            <span class="bc-tx"><b>Pagar con tarjeta</b><small>Crédito o débito</small></span>
+            <span class="bc-fin" data-logos-tarjeta></span>
+          </button>
+          <div class="compra-extra">
+            <button class="btn-secundario" id="btnAgregarCarrito" type="button">Agregar al carrito</button>
           <button class="btn-fav-grande" id="btnFavModal" type="button" aria-label="Guardar en favoritos">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1L12 21l7.7-7.6 1.1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
           </button>
           <button class="btn-fav-grande" id="btnCompartir" type="button" aria-label="Compartir producto">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
           </button>
+          </div>
         </div>
-
-        <button class="btn-tarjeta" id="btnPagarTarjeta" type="button" hidden>
-          <span>Pagar con tarjeta</span>
-          <span data-logos-tarjeta></span>
-        </button>
-        <button class="btn-secundario" id="btnAgregarCarrito" type="button">Agregar al carrito</button>
 
         <!-- Garantía HAUSLINE (confianza antes de comprar) -->
         <ul class="garantia-ficha" aria-label="Garantía HAUSLINE">
