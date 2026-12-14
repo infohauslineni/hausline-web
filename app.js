@@ -1801,16 +1801,20 @@ function abrirProducto(codigo, modoInmediata, sinHistorial){
   // Botón principal y "Agregar al carrito" cambian en modo cotización:
   // no tiene sentido pagar/agregar algo sin precio, así que solo se cotiza.
   const btnWa = $("#btnWhatsappProducto");
-  if(btnWa && btnWa.lastChild){
+  if(btnWa){
     const apartar = modoEnCaminoActual || soloApartar(producto);
     // Dos formas de pago: el botón principal es transferencia y el de abajo tarjeta (Pocket).
     const conTarjetaOk = typeof HAUSLINE_TARJETA !== "undefined" && HAUSLINE_TARJETA.activo;
-    btnWa.lastChild.textContent = cotizar ? " Cotizar" : apartar ? " Apartar con transferencia" : conTarjetaOk ? " Pagar con transferencia" : " Comprar";
+    btnWa.querySelector("[data-bc-titulo]").textContent = cotizar ? "Cotizar" : apartar ? "Apartar con transferencia" : conTarjetaOk ? "Pagar con transferencia" : "Comprar";
+    btnWa.querySelector("[data-bc-sub]").textContent = cotizar ? "Le damos el precio por WhatsApp" : apartar ? "Aparte su producto " + textoApartar(producto) : "LAFISE o BAC · US$ o C$";
+    // El descuento por transferir (no aplica al cotizar).
+    const chip = btnWa.querySelector("[data-bc-chip]");
+    chip.hidden = cotizar || !conTarjetaOk;
+    if(conTarjetaOk) chip.textContent = "−" + HAUSLINE_TARJETA.comision + "%";
     const btnTj = $("#btnPagarTarjeta");
     if(btnTj){
       btnTj.hidden = cotizar || !conTarjetaOk;
       // Con tarjeta siempre se paga el total (nunca apartado ni 50 %).
-      const tx = btnTj.querySelector("span"); if(tx) tx.textContent = "Pagar con tarjeta";
       const lg = btnTj.querySelector("[data-logos-tarjeta]"); if(lg && !lg.firstChild && typeof LOGOS_TARJETA !== "undefined") lg.innerHTML = LOGOS_TARJETA;
     }
   }
@@ -2004,6 +2008,22 @@ function cambiarImagen(delta){
   renderGaleria();
 }
 
+// Las tallas van plegadas en un botón ("Seleccione su talla"); al elegir una se cierra y el
+// botón muestra la elegida.
+function abrirTallas(abrir){
+  const p = $("#opcionesTallas"), b = $("#btnAbrirTallas");
+  if(!p || !b) return;
+  p.hidden = !abrir;
+  b.setAttribute("aria-expanded", abrir ? "true" : "false");
+}
+function pintarTallaElegida(){
+  const t = $("#tallaElegida"), b = $("#btnAbrirTallas");
+  if(!t || !b) return;
+  t.textContent = tallaSeleccionada ? "Talla " + tallaSeleccionada : "Seleccione su talla";
+  b.classList.toggle("elegida", !!tallaSeleccionada);
+  $$("#opcionesTallas .opcion").forEach(o => { const on = o.dataset.talla === tallaSeleccionada; o.classList.toggle("activa", on); o.setAttribute("aria-pressed", on ? "true" : "false"); });
+}
+
 function renderSelectores(producto){
   // Tallas: en el apartado de entrega inmediata solo las que hay en stock;
   // en el catálogo normal todas, porque se piden por encargo.
@@ -2014,6 +2034,10 @@ function renderSelectores(producto){
     selTallas.classList.remove("error");
     $("#opcionesTallas").innerHTML = tallas
       .map(t => `<button class="opcion" type="button" data-talla="${esc(t)}">${esc(t)}</button>`).join("");
+    // Si solo hay una talla, ya queda elegida.
+    if(tallas.length === 1) tallaSeleccionada = String(tallas[0]);
+    abrirTallas(false);
+    pintarTallaElegida();
     $("#tallasNota").textContent = modoEnCaminoActual
       ? "Esta talla ya viene en camino · apártela con el 50%"
       : modoInmediataActual
@@ -2292,6 +2316,9 @@ function validarSeleccion(){
   const selTallas = $("#selectorTallas");
   if(!selTallas.hidden && !tallaSeleccionada){
     selTallas.classList.add("error");
+    // Le abre las tallas ahí mismo para que elija y siga.
+    abrirTallas(true);
+    selTallas.scrollIntoView({ block:"center", behavior:"smooth" });
     ok = false;
   }
 
@@ -2796,12 +2823,16 @@ document.addEventListener("click", e => {
   }
 
   // Tallas
+  if(e.target.closest("#btnAbrirTallas")){ abrirTallas($("#opcionesTallas").hidden); return; }
   const talla = e.target.closest("[data-talla]");
   if(talla){
     $$("#opcionesTallas .opcion").forEach(b => b.classList.remove("activa"));
     talla.classList.add("activa");
     tallaSeleccionada = talla.dataset.talla;
     $("#selectorTallas").classList.remove("error");
+    pintarTallaElegida();
+    abrirTallas(false);
+    $("#btnAbrirTallas").focus({ preventScroll:true });
     return;
   }
 
@@ -2993,7 +3024,7 @@ function repintarPrecios(){
     abrirProducto(codigo, modo, true);
     tallaSeleccionada = t; colorSeleccionado = c; cantidadSeleccionada = cant; envioSeleccionado = env;
     $("#cantidadValor").textContent = cant;
-    if(t) $$("#opcionesTallas .opcion").forEach(b => b.classList.toggle("activa", b.dataset.talla === t));
+    pintarTallaElegida();
     if(c) $$("#opcionesColores .opcion").forEach(b => b.classList.toggle("activa", b.dataset.color === c));
     actualizarEnvioUI();
   }
