@@ -373,7 +373,7 @@
   function ubicIntl(){ return '<div class="row"><div class="field"><label class="label">Ciudad *</label><input class="input" name="ciudad" autocomplete="address-level2" placeholder="Ej. Miami" required></div><div class="field"><label class="label">Estado / Provincia</label><input class="input" name="estado" autocomplete="address-level1" placeholder="Opcional"></div></div>'
     +'<div class="field"><label class="label">Dirección completa *</label><input class="input" name="direccion" autocomplete="street-address" placeholder="Calle, número, apto." required></div>'
     +'<div class="row"><div class="field"><label class="label">Código postal</label><input class="input" name="cp" autocomplete="postal-code" placeholder="Opcional"></div><div class="field"><label class="label">Referencia</label><input class="input" name="ref" placeholder="Opcional"></div></div>'
-    +'<div class="note">🌍 <b>Envío internacional:</b> se suman '+usd(ENVINTL)+' de envío a su compra y el pedido se paga completo (sin abono del 50 %). El tiempo de entrega se lo confirmamos por WhatsApp.</div>'; }
+    +'<div class="note">🌍 <b>Envío internacional:</b> se suman '+usd(ENVINTL)+' de envío a su compra y el pedido se paga completo con link de pago (tarjeta), sin abono del 50 %. El tiempo de entrega se lo confirmamos por WhatsApp.</div>'; }
   // Lee y valida la ubicación. `pais` es el objeto {n,i,d} del selector.
   // ---- Datos correctos: con ellos se envía y se cobra, así que se revisan campo por campo ----
   var DOMINIOS_MAL={ "gmial.com":"gmail.com","gmai.com":"gmail.com","gmal.com":"gmail.com","gamil.com":"gmail.com","gmail.co":"gmail.com","gmail.con":"gmail.com","gmail.cm":"gmail.com","gmail.om":"gmail.com","gmaill.com":"gmail.com","gmil.com":"gmail.com","hotmial.com":"hotmail.com","hotmal.com":"hotmail.com","hotmai.com":"hotmail.com","hotmail.con":"hotmail.com","hotmail.co":"hotmail.com","outlok.com":"outlook.com","outlook.con":"outlook.com","yaho.com":"yahoo.com","yahoo.con":"yahoo.com","iclod.com":"icloud.com","icloud.con":"icloud.com" };
@@ -473,6 +473,9 @@
           + '<span class="pm-txt"><b>'+titulo+'</b><small>'+sub+'</small>'+(m==="tarjeta"?LOGOS:'')+'</span>'
           + '<span class="pm-precio"><b>'+usd(monto)+'</b>'+(extra||'')+'</span></button>';
       }
+      // Fuera de Nicaragua solo se cobra con link de pago (tarjeta): no se ofrece transferencia.
+      if(intlFlag) return '<div class="pm-grid" data-metodo>'+card("tarjeta", "Tarjeta de crédito o débito", 'Le enviamos un link de pago seguro por WhatsApp', ta, '')+'</div>'
+        + '<p class="pm-nota">Para envíos fuera de Nicaragua el pago es solo con link de pago (tarjeta). No aceptamos '+esc(TARJ.noAcepta)+'.</p>';
       return '<div class="pm-grid" data-metodo>'
         + card("transferencia", "Transferencia bancaria", "Le damos las cuentas en el siguiente paso", tr, pct>0 ? '<em class="pm-off">'+pct+'% OFF</em>' : '')
         + card("tarjeta", "Tarjeta de crédito o débito", 'Le enviamos un link de pago seguro por WhatsApp', ta, '')
@@ -644,16 +647,24 @@
     // Al cambiar el método (o el pago), se repintan los montos de los botones y el resumen.
     function wirePago(){ $("ck").querySelectorAll("[data-pago] .tile").forEach(function(b){ b.addEventListener("click", function(){ pago=b.getAttribute("data-p"); $("ck").querySelectorAll("[data-pago] .tile").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); refrescarMetodo(); }); }); }
     function refrescarMetodo(){
+      soloTarjetaIntl();
       if(metodo==="tarjeta" || intlFlag) pago="total"; else if(soloApartar) pago="50";
       var pb=$("ck").querySelector("[data-pago-box]"); if(pb){ pb.innerHTML=pagoTilesHTML(); wirePago(); }
       var box=$("ck").querySelector("[data-metodos-box]"); if(box){ box.innerHTML=metodoTilesHTML(); wireMetodo(); }
       var ap=$("ck").querySelector("[data-apartar]"); if(ap) ap.textContent=usd(calc().anticipo);
       pintarResumen();
     }
+    function soloTarjetaIntl(){
+      if(!intlFlag || !TARJ) return;
+      metodo="tarjeta"; elegido=true;
+      var f=$("ck").querySelector("[data-metodo-fijo]"); if(f) f.hidden=true;
+      var bx=$("ck").querySelector("[data-metodos-box]"); if(bx) bx.hidden=false;
+    }
     function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .pm").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); elegido=true; refrescarMetodo(); revisarPasos(); }); }); }
     wireMetodo();
     { var cm=$("ck").querySelector("[data-cambiar-metodo]"); if(cm) cm.addEventListener("click", function(){ var f=$("ck").querySelector("[data-metodo-fijo]"); if(f) f.hidden=true; var bx=$("ck").querySelector("[data-metodos-box]"); if(bx) bx.hidden=false; }); }
     wirePago();
+    if(intlFlag && TARJ) refrescarMetodo();
     revisarPasos(); if(prev) pintarResumen();
     function wireCupon(){
       var box=$("ck").querySelector("[data-cupon]"); if(!box) return;
@@ -723,7 +734,7 @@
     if(!ok) return;
     var optin=form.optin&&form.optin.checked;
     var pago=$("ck").querySelector("[data-pago] .sel").getAttribute("data-p");
-    var mSel=$("ck").querySelector("[data-metodo] .pm.sel"); var metodo=(TARJ && mSel && mSel.getAttribute("data-m")==="tarjeta") ? "tarjeta" : "transferencia";
+    var mSel=$("ck").querySelector("[data-metodo] .pm.sel"); var metodo=(TARJ && ((mSel && mSel.getAttribute("data-m")==="tarjeta") || ub.intl)) ? "tarjeta" : "transferencia";
     // Para el producto único, la cantidad puede haber cambiado en el form: la guardamos.
     if(!esCarrito && form.cantidad){ pend.opts.cantidad = Math.min(20,Math.max(1,parseInt(form.cantidad.value,10)||1)); }
     if(!esCarrito && form.talla){ pend.opts.talla = form.talla.value.trim(); }
