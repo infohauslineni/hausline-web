@@ -344,10 +344,17 @@
     .dlg h3{ font-size:18px; font-weight:800; margin:0 0 8px; }
     .dlg p{ font-size:13.5px; color:var(--ink-2); line-height:1.6; margin:0 0 20px; }
     .dlg p b{ color:var(--ink); }
+    .dlg-btns .btn-ghost{ min-height:46px; border:1px solid var(--line-2); border-radius:13px; background:none; color:var(--ink); font:600 14px var(--font); cursor:pointer; }
     .dlg-btns{ display:flex; flex-direction:column; gap:9px; } .dlg-btns .btn,.dlg-btns .btn-ghost{ width:100%; }
     .rv{ opacity:0; transform:translateY(10px); animation:rv .5s cubic-bezier(.22,1,.36,1) forwards; }
     @keyframes rv{ to{ opacity:1; transform:none; } }
     @media(prefers-reduced-motion:reduce){ .rv,.conf-check{ animation:none; opacity:1; transform:none; } }
+    /* Teléfono: sin zoom al tocar dos veces ni al entrar a un campo (iPhone acerca si la letra mide menos de 16px). */
+    html,body,button,a,label,input,select,textarea{ touch-action:manipulation; }
+    @media(max-width:859px){ input,select,textarea,.input,.select{ font-size:16px !important; } }
+    .sum-inc{ margin-left:0; font-size:14px; } .cotiza-p b{ color:var(--ok); }
+    .input.mal{ border-color:var(--err); }
+    .campo-mal{ margin:6px 0 0; color:var(--err); font-size:12.5px; line-height:1.45; } .campo-mal button{ margin-left:8px; padding:6px 10px; border:1px solid var(--err); border-radius:8px; background:none; color:var(--err); font:inherit; font-weight:600; cursor:pointer; }
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -396,7 +403,7 @@
   <script src="../meta-pixel.js"></script>
   <script src="../salud.js?v=20261106b"></script>
   <script src="../config.js?v=20261213d"></script>
-  <script src="./checkout.js?v=20261213a"></script>
+  <script src="./checkout.js?v=20261213e"></script>
 <script src="../correo-sugerencia.js?v=20261007a"></script>
 </body>
 </html>

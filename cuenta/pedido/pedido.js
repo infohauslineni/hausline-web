@@ -168,7 +168,7 @@
     html += '<div class="cta-dir"><div style="display:flex;gap:10px;padding:14px">' + PIN + '<div><b style="display:block;font-weight:600">' + esc(d.nombre) + "</b>" +
       C.lineasDireccion(d).map(function (l) { return '<span class="cta-prod" style="margin:0;white-space:normal">' + esc(l) + "</span>"; }).join("") + "</div></div>" +
       '<div style="position:relative"><div id="mapaEntrega"></div>' + (mapsUrl ? '<a class="cta-mapa-btn" href="' + esc(mapsUrl) + '" target="_blank" rel="noopener noreferrer">Ver en mapa</a>' : "") + "</div></div>" +
-      '<div class="cta-kv" style="margin-top:12px;border-top:0"><span>' + (incluido ? "Envío por Cargotrans" : "Costo de delivery") + "</span><b>" + esc(incluido ? "Incluido" : costo != null ? C.monto(costo) : "A cotizar por WhatsApp") + "</b></div>" +
+      '<div class="cta-kv" style="margin-top:12px;border-top:0"><span>' + (incluido ? "Envío por Cargotrans" : "Costo de delivery") + "</span><b>" + esc(incluido ? "Gratis" : costo != null ? C.monto(costo) : "A cotizar por WhatsApp") + "</b></div>" +
       (Number(p.saldo || 0) > 0.01 ? '<div class="cta-kv"><span>Saldo pendiente del pedido</span><b>' + esc(C.monto(p.saldo, p.moneda)) + "</b></div>" : "") +
       '<button type="button" class="cta-btn" id="solicitar" style="margin-top:14px">' + (ent && ent.solicitada_at ? "Volver a solicitar envío" : "Solicitar envío a esta dirección") + "</button>" +
       '<div style="text-align:center;margin-top:18px"><p style="margin:0;font-weight:600;font-size:14px">¿Necesita cambiar su dirección?</p><p class="cta-nota" style="margin-top:2px">Puede actualizarla antes de solicitar el envío.</p>' +
@@ -397,7 +397,7 @@
       var c = C.costoDelivery(d, estado.tarifas);
       var on = estado.elegida && d.id === estado.elegida.id;
       return '<button type="button" class="cta-opcion' + (on ? " on" : "") + '" data-id="' + esc(d.id) + '"><span class="radio"></span><span style="min-width:0;flex:1"><b style="font-weight:600">' + esc(d.nombre) + "</b>" + (d.predeterminada ? ' <span class="cta-pill">Predeterminada</span>' : "") +
-        '<span class="cta-prod" style="margin:2px 0 0">' + esc(d.direccion + ", " + d.ciudad) + '</span><span class="cta-prod" style="margin:0">' + esc(envioIncluido() ? "Envío incluido" : "Delivery: " + (c != null ? C.monto(c) : "a cotizar")) + "</span></span></button>";
+        '<span class="cta-prod" style="margin:2px 0 0">' + esc(d.direccion + ", " + d.ciudad) + '</span><span class="cta-prod" style="margin:0">' + esc(envioIncluido() ? "Envío gratis" : "Delivery: " + (c != null ? C.monto(c) : "a cotizar")) + "</span></span></button>";
     }).join("") +
       '<div class="cta-botones" style="margin-top:14px">' +
       (estado.elegida ? '<a class="cta-btn linea chico" href="/cuenta/direccion/?id=' + encodeURIComponent(estado.elegida.id) + "&volver=" + volver + '">Editar esta</a>' : "<span></span>") +

@@ -52,6 +52,9 @@
     .ok h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:30px;margin-bottom:8px;}
     .ok p{font-size:15px;color:var(--gris);line-height:1.6;}
     .volver{display:inline-block;margin-top:22px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta);text-decoration:none;border-bottom:1px solid var(--tinta);padding-bottom:2px;}
+    /* Teléfono: sin zoom al tocar dos veces ni al entrar a un campo (iPhone acerca si la letra mide menos de 16px). */
+    html,body,button,a,label,input,select,textarea{ touch-action:manipulation; }
+    @media(max-width:859px){ input,select,textarea,.input,.select{ font-size:16px !important; } }
   </style>
 </head>
 <body>

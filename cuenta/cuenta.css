@@ -371,3 +371,7 @@ body{ letter-spacing:.01em; }
 .cta-input{ border-radius:10px; }
 .cta-chip{ border-radius:999px; }
 .cta-foto, .cta-fotos a{ border-radius:12px; }
+
+    /* Teléfono: sin zoom al tocar dos veces ni al entrar a un campo (iPhone acerca si la letra mide menos de 16px). */
+    html,body,button,a,label,input,select,textarea{ touch-action:manipulation; }
+    @media(max-width:859px){ input,select,textarea,.input,.select{ font-size:16px !important; } }

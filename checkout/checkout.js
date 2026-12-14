@@ -240,9 +240,8 @@
     var rows = '<div class="sum-row"><span>Subtotal</span><span class="v">'+usd(o.subtotal)+'</span></div>';
     if(o.descTransfer>0.004) rows += '<div class="sum-row"><span>Descuento</span><span class="v" style="color:var(--ok)">− '+usd(o.descTransfer)+'</span></div>';
     if(o.descuento>0) rows += '<div class="sum-row"><span>Descuento'+(o.cuponCodigo?" ("+esc(o.cuponCodigo)+")":"")+'</span><span class="v" style="color:var(--ok)">− '+usd(o.descuento)+'</span></div>';
-    var uds = o.items.reduce(function(s,it){ return s + (Number(it.cantidad)||1); }, 0);
     rows += '<div class="sum-row"><span>Envío'+(ENVINC&&!o.envioIntl&&!o.sinEnvioInc?' por '+esc(ENVINC.empresa):'')+'</span><span class="v">'
-      + (o.envioIntl ? 'A cotizar' : o.faltaDir ? '<em class="sum-falta">Según su dirección</em>' : (ENVINC&&!o.sinEnvioInc) ? usd(ENVINC.costo*uds)+' <em class="sum-inc">Incluido</em>' : 'Coordinado')+'</span></div>';
+      + (o.envioIntl ? 'A cotizar' : o.faltaDir ? '<em class="sum-falta">Según su dirección</em>' : (ENVINC&&!o.sinEnvioInc) ? '<em class="sum-inc">Gratis</em>' : 'Por coordinar')+'</span></div>';
     var grand = '<div class="sum-grand"><span class="lb">'+(o.parcial?"Anticipo hoy":"Total a pagar")+'</span><span class="amt"><b>'+usd(o.ahora)+'</b><small>≈ '+nio(cordobas(o.ahora))+'</small></span></div>';
     var pill = o.parcial ? '<div style="text-align:right"><span class="sum-pill">'+(o.fijo?'Apartado':'Abono 50%')+' · total '+usd(o.total)+'</span></div>' : '';
     var code = o.codigo ? '<div class="sum-code"><span>Código de pedido</span><b>'+esc(o.codigo)+'</b></div>' : '';
@@ -360,6 +359,7 @@
   // Nicaragua: departamento + dirección de entrega (queda guardada en el cliente para coordinar el
   // envío cuando el pedido esté disponible; se le pide confirmarla en ese momento).
   function ubicNI(){ return '<div class="field"><label class="label">Departamento / ciudad *</label><select class="select" name="departamento" required><option value="">Seleccione su departamento</option>'+DEPTOS.map(function(d){return '<option>'+esc(d)+'</option>';}).join("")+'</select></div>'
+    +'<div class="field"><label class="label">Municipio o ciudad *</label><input class="input" name="municipio" autocomplete="address-level2" placeholder="Ej. Masatepe" required></div>'
     +'<div class="field"><label class="label">Dirección de entrega *</label><input class="input" name="direccion" autocomplete="street-address" placeholder="Barrio, calle, número de casa" required></div>'
     +'<div class="field"><label class="label">Punto de referencia</label><input class="input" name="ref" placeholder="Ej. Frente al parque, portón negro (opcional)"></div>'
 ; }
@@ -368,11 +368,26 @@
     +'<div class="row"><div class="field"><label class="label">Código postal</label><input class="input" name="cp" autocomplete="postal-code" placeholder="Opcional"></div><div class="field"><label class="label">Referencia</label><input class="input" name="ref" placeholder="Opcional"></div></div>'
     +'<div class="note">🌍 <b>Envío internacional:</b> el costo del envío se cotiza por WhatsApp según su país. El precio que ve es solo del producto; el tiempo y costo de entrega se confirman antes de procesar el pedido.</div>'; }
   // Lee y valida la ubicación. `pais` es el objeto {n,i,d} del selector.
+  // ---- Datos correctos: con ellos se envía y se cobra, así que se revisan campo por campo ----
+  var DOMINIOS_MAL={ "gmial.com":"gmail.com","gmai.com":"gmail.com","gmal.com":"gmail.com","gamil.com":"gmail.com","gmail.co":"gmail.com","gmail.con":"gmail.com","gmail.cm":"gmail.com","gmail.om":"gmail.com","gmaill.com":"gmail.com","gmil.com":"gmail.com","hotmial.com":"hotmail.com","hotmal.com":"hotmail.com","hotmai.com":"hotmail.com","hotmail.con":"hotmail.com","hotmail.co":"hotmail.com","outlok.com":"outlook.com","outlook.con":"outlook.com","yaho.com":"yahoo.com","yahoo.con":"yahoo.com","iclod.com":"icloud.com","icloud.con":"icloud.com" };
+  function correoCorregido(c){ var p=String(c||"").trim().toLowerCase().split("@"); return p.length===2 && DOMINIOS_MAL[p[1]] ? p[0]+"@"+DOMINIOS_MAL[p[1]] : ""; }
+  function telLimpio(v, dial){ var n=String(v||"").replace(/\D/g,""); if(n.slice(0,2)==="00") n=n.slice(2); if(dial==="505" && n.length===11 && n.slice(0,3)==="505") n=n.slice(3); return n; }
+  // Devuelve qué está mal en un campo ("" = correcto).
+  function problemaCampo(n, v, dial, intl){
+    v=String(v||"").trim();
+    if(n==="nombre") return v.split(/\s+/).filter(function(x){ return x.length>=2; }).length>=2 ? "" : "Escriba su nombre y apellido.";
+    if(n==="whatsapp"){ var t=telLimpio(v, dial); return dial==="505" ? (/^[578]\d{7}$/.test(t) ? "" : "Revise su WhatsApp: son 8 dígitos (ej. 8890 1122).") : (t.length>=7 && t.length<=15 ? "" : "Introduzca un número de WhatsApp válido."); }
+    if(n==="correo") return !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "El correo no es válido. Revíselo (ej. nombre@correo.com)." : correoCorregido(v) ? "Revise su correo. ¿Es "+correoCorregido(v)+"?" : "";
+    if(n==="municipio") return v.length>=3 ? "" : "Escriba su municipio o ciudad.";
+    if(n==="direccion") return v.length>=(intl?5:10) && /\s/.test(v) ? "" : "Escriba la dirección completa: barrio, calle y número de casa o señas.";
+    return "";
+  }
   function leerUbic(form, pais){
     var nombre = pais ? pais.n : "Nicaragua";
     if(nombre==="Nicaragua"){
       var d=form.departamento?form.departamento.value:"", dn=form.direccion?form.direccion.value.trim():"", rn=form.ref?form.ref.value.trim():"";
-      return { ok:!!(d&&dn.length>=5), pais:nombre, ciudad:d, direccion:[dn, rn?("Ref: "+rn):""].filter(Boolean).join(" · ")||null, intl:false, err:d?"Escriba su dirección de entrega (barrio, calle, casa).":"Elija su departamento." };
+      var mu=form.municipio?form.municipio.value.trim():"", malDir=problemaCampo("direccion",dn), malMu=problemaCampo("municipio",mu);
+      return { ok:!!d&&!malDir&&!malMu, pais:nombre, ciudad:d, municipio:mu, direccion:[dn?(dn+(mu?", "+mu:"")):"", rn?("Ref: "+rn):""].filter(Boolean).join(" · ")||null, intl:false, err:!d?"Elija su departamento.":malMu||malDir };
     }
     var ci=form.ciudad?form.ciudad.value.trim():"", di=form.direccion?form.direccion.value.trim():"";
     var est=form.estado?form.estado.value.trim():"", cp=form.cp?form.cp.value.trim():"", ref=form.ref?form.ref.value.trim():"";
@@ -523,20 +538,32 @@
       form.nombre.value=prev.nombre||""; form.correo.value=prev.correo||""; form.whatsapp.value=String(prev.whatsapp||"").replace(/^\+\d+ /,"");
       if(form.optin) form.optin.checked=prev.optin!==false;
       var pd=String(prev.direccion||"").split(" · Ref: ");
+      if(form.municipio && prev.municipio){ form.municipio.value=prev.municipio; var cola=", "+prev.municipio; if(pd[0].slice(-cola.length)===cola) pd[0]=pd[0].slice(0,-cola.length); }
       if(form.direccion) form.direccion.value=pd[0]; if(form.ref && pd[1]) form.ref.value=pd[1];
       if(intlFlag){ if(form.ciudad) form.ciudad.value=String(prev.ciudad||"").replace(", "+paisSel.n,""); } else if(form.departamento) form.departamento.value=prev.ciudad||"";
     }
     // LOS PASOS APARECEN conforme el cliente completa el anterior. Una vez que un paso aparece,
     // se queda (si borra algo, solo pierde la marca de completo y se valida al continuar).
     function datosOk(){
-      var n=String(form.whatsapp.value||"").replace(/\D/g,"").length;
-      return form.nombre.value.trim().length>=2 && n>=(dialSel.d==="505"?8:7) && n<=15 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.correo.value.trim());
+      return ["nombre","whatsapp","correo"].every(function(n){ return !problemaCampo(n, form[n].value, dialSel.d); });
     }
+    // Aviso debajo del campo al salir de él; si ya se corrigió, se quita mientras escribe.
+    function avisarCampo(e){
+      var i=e.target, n=i&&i.name; if(!/^(nombre|whatsapp|correo|municipio|direccion)$/.test(n||"")) return;
+      var f=i.closest(".field"), av=f.querySelector(".campo-mal"), mal=i.value.trim()?problemaCampo(n, i.value, dialSel.d, intlFlag):"";
+      if(!mal){ if(av) av.remove(); i.classList.remove("mal"); return; }
+      if(e.type==="input" && !av) return;
+      if(!av){ av=document.createElement("p"); av.className="campo-mal"; av.setAttribute("role","alert"); f.appendChild(av); }
+      av.textContent=mal; i.classList.add("mal");
+      var bien=n==="correo"?correoCorregido(i.value):"";
+      if(bien){ var b=document.createElement("button"); b.type="button"; b.textContent="Sí, corregir"; b.addEventListener("click", function(){ i.value=bien; i.dispatchEvent(new Event("input",{bubbles:true})); i.dispatchEvent(new Event("change",{bubbles:true})); }); av.appendChild(b); }
+    }
+    ["input","focusout"].forEach(function(ev){ form.addEventListener(ev, avisarCampo); });
     function cotizaHTML(){
       if(!dirOk || intlFlag) return "";
-      var dep=form.departamento.value, uds=calc().items.reduce(function(s,i){ return s+(Number(i.cantidad)||1); },0);
+      var dep=form.departamento.value;
       return ENVINC
-        ? '<div class="cotiza"><span class="cotiza-ic">'+ICON.truck+'</span><span class="cotiza-tx"><b>'+esc(ENVINC.empresa)+' a '+esc(dep)+'</b><small>Se lo llevan hasta su casa</small></span><span class="cotiza-p"><b>'+usd(ENVINC.costo*uds)+'</b><em>Incluido en el precio</em></span></div>'
+        ? '<div class="cotiza"><span class="cotiza-ic">'+ICON.truck+'</span><span class="cotiza-tx"><b>'+esc(ENVINC.empresa)+' a '+esc(dep)+'</b><small>Se lo llevan hasta su casa</small></span><span class="cotiza-p"><b>Gratis</b></span></div>'
         : '<div class="cotiza"><span class="cotiza-ic">'+ICON.truck+'</span><span class="cotiza-tx"><b>Envío a '+esc(dep)+'</b><small>Le confirmamos el costo cuando su pedido esté listo</small></span></div>';
     }
     function paso(n){ return $("ck").querySelector('[data-sec="'+n+'"]'); }
@@ -651,18 +678,17 @@
     function showErr(m){ if(err){ err.textContent=m; err.hidden=false; err.scrollIntoView({block:"center",behavior:"smooth"}); } }
     if(err) err.hidden=true;
     var nombre=form.nombre.value.trim(), correo=form.correo.value.trim();
-    var num=String(form.whatsapp.value||"").replace(/\D/g,"");
+    var num=telLimpio(form.whatsapp.value, dial.d);
     var wa="+"+dial.d+" "+num;
     var ub=leerUbic(form, pais);
-    if(nombre.length<2) return showErr("Escriba su nombre completo.");
-    if(num.length<7 || num.length>15) return showErr("Introduzca un número de WhatsApp válido.");
+    var mal=problemaCampo("nombre",nombre)||problemaCampo("whatsapp",num,dial.d); if(mal) return showErr(mal);
     if(!correo) return showErr("Escriba su correo electrónico (es obligatorio para el seguimiento).");
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return showErr("El correo no es válido. Revíselo (ej. nombre@correo.com).");
+    mal=problemaCampo("correo",correo); if(mal) return showErr(mal);
     if(!ub.ok) return showErr(ub.err);
     // Verificación: el cliente confirma que su WhatsApp y correo están bien (por ahí lo
     // contactamos y le llega el seguimiento). Si algo está mal, vuelve a corregir.
-    var ok = await dlg({ tono:"accent", icon:ICON.chat, titulo:"Verifique sus datos de contacto",
-      cuerpo:"Por acá le contactamos y le enviamos el seguimiento. Confirme que están BIEN escritos:<br><br><b>WhatsApp:</b> "+esc(wa)+"<br><b>Correo:</b> "+esc(correo),
+    var ok = await dlg({ tono:"accent", icon:ICON.chat, titulo:"Verifique sus datos",
+      cuerpo:"Enviamos su pedido a esta dirección y le avisamos a este correo. Confirme que todo está bien escrito:<br><br><b>Recibe:</b> "+esc(nombre)+"<br><b>Dirección:</b> "+esc([ub.direccion,ub.ciudad].filter(Boolean).join(", "))+"<br><b>WhatsApp:</b> "+esc(wa)+"<br><b>Correo:</b> "+esc(correo),
       okTxt:"Sí, son correctos", cancelTxt:"Corregir" });
     if(!ok) return;
     var optin=form.optin&&form.optin.checked;
@@ -674,7 +700,7 @@
     // NO se crea el pedido todavía: guardamos TODO (con los datos de contacto) y pasamos al
     // pago. El pedido se crea RECIÉN cuando el cliente reporta el pago (paso 2), así no se
     // crean pedidos ni se manda correo por gente que se va sin pagar.
-    pend.contacto = { nombre:nombre, whatsapp:wa, correo:correo||null, ciudad:ub.ciudad||null, direccion:ub.direccion, pais:ub.pais, pago:pago, cupon: cupon ? { codigo:cupon.codigo, tipo:cupon.tipo, valor:cupon.valor } : null, optin:optin, envio:envioFlag, metodo:metodo };
+    pend.contacto = { nombre:nombre, whatsapp:wa, correo:correo||null, ciudad:ub.ciudad||null, direccion:ub.direccion, municipio:ub.municipio||null, pais:ub.pais, pago:pago, cupon: cupon ? { codigo:cupon.codigo, tipo:cupon.tipo, valor:cupon.valor } : null, optin:optin, envio:envioFlag, metodo:metodo };
     try{ sessionStorage.setItem("hausline_encargo", JSON.stringify(pend)); }catch(_){}
     location.href="/checkout/?paso=pago";
   }
@@ -883,7 +909,9 @@
     ultimoEstado=c.estado;
     var pagado=c.estado==="pagado", vencido=c.estado==="vencido";
     var sumItems=items.map(function(s){ return { nombre:s.producto, marca:s.marca, talla:s.talla, imagen:s.imagen, cantidad:s.cantidad, lineTotal:s.total }; });
-    var sumHTML=resumenHTML({ items:sumItems, subtotal:c.total, descuento:0, total:c.total, ahora:c.ahora, parcial:c.parcial, fijo:c.fijo, codigo:codigo, sinEnvioInc:!(ENVINC && c.vence && c.vence-86400000>=new Date(ENVINC.desde).getTime()) });
+    // Internacional: lo dice la base; si no, los datos que el cliente llenó en este mismo teléfono.
+    var pvIntl=leerPend(), esIntl=items.some(function(s){ return s.internacional===true; }) || !!(pvIntl && pvIntl.contacto && pvIntl.contacto.pais && pvIntl.contacto.pais!=="Nicaragua");
+    var sumHTML=resumenHTML({ items:sumItems, subtotal:c.total, descuento:0, total:c.total, ahora:c.ahora, parcial:c.parcial, fijo:c.fijo, codigo:codigo, envioIntl:esIntl });
 
     if(pagado){
       $("ck").innerHTML='<div class="grid"><div class="col-main">'

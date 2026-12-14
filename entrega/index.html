@@ -36,6 +36,20 @@
     .ok{text-align:center}
     .ok .icono{font-size:42px}
     .oculto{display:none}
+    /* Teléfono: sin zoom al tocar dos veces ni al entrar a un campo (iPhone acerca si la letra mide menos de 16px). */
+    html,body,button,a,label,input,select,textarea{ touch-action:manipulation; }
+    @media(max-width:859px){ input,select,textarea,.input,.select{ font-size:16px !important; } }
+    h2{font:600 15px Jost,sans-serif;margin:22px 0 10px}
+    .gratis{color:#1E7A3C !important}
+    .enlace{border:0;background:none;padding:4px 0;font:500 14px Jost,sans-serif;color:#171310;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+    .cuenta{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #E7E3DC;border-radius:12px;padding:13px;margin-top:8px;font-size:13.5px}
+    .cuenta > div{min-width:0}.cuenta > div > *{display:block}.cuenta span b{display:inline}
+    .cuenta .num{font-size:17px;letter-spacing:.5px;margin:3px 0;overflow-wrap:anywhere}
+    .cuenta button{flex:none;min-height:40px;padding:0 14px;border:1px solid #171310;border-radius:10px;background:#fff;font:600 13px Jost,sans-serif;color:#171310;cursor:pointer}
+    .subir{position:relative;display:flex;align-items:center;justify-content:center;min-height:74px;border:1.5px dashed #B9AF9F;border-radius:12px;padding:12px;background:#FBF8F2;font-weight:600;font-size:14.5px;text-align:center;cursor:pointer;overflow-wrap:anywhere}
+    .subir:focus-within{outline:2px solid #171310;outline-offset:2px}
+    .subir input{position:absolute;inset:0;opacity:0;cursor:pointer}
+    #enviar:disabled{cursor:not-allowed}
   </style>
 </head>
 <body>
@@ -44,6 +58,6 @@
     <section class="tarjeta" id="tarjeta"><p class="sub">Cargando su pedido…</p></section>
   </main>
   <script src="config.js?v=20261213d"></script>
-  <script src="entrega/entrega.js?v=20261213c"></script>
+  <script src="entrega/entrega.js?v=20261213e"></script>
 </body>
 </html>

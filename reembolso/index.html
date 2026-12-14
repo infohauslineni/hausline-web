@@ -32,6 +32,9 @@
     .ok .check{width:56px;height:56px;border-radius:50%;background:#171310;color:#fff;display:grid;place-items:center;font-size:28px;margin:0 auto 16px;}
     a{color:#171310;}
     [hidden]{display:none!important;}
+    /* Teléfono: sin zoom al tocar dos veces ni al entrar a un campo (iPhone acerca si la letra mide menos de 16px). */
+    html,body,button,a,label,input,select,textarea{ touch-action:manipulation; }
+    @media(max-width:859px){ input,select,textarea,.input,.select{ font-size:16px !important; } }
   </style>
 </head>
 <body>
