@@ -22,6 +22,16 @@
       .estrellas svg{width:15px;height:15px;}
       .estrellas .on{fill:#E0A82E;}
       .estrellas .off{fill:none;stroke:#C9C4BC;stroke-width:1.5;}
+      .resenas-btn{margin-left:auto;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border:1.5px solid #171310;border-radius:999px;font-size:13.5px;font-weight:600;color:#171310;text-decoration:none;}
+      .resenas-btn:hover{background:#171310;color:#fff;}
+      .resenas-vacio{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;font-size:13.5px;line-height:1.5;color:#6B655C;}
+      .resenas-vacio .estrellas svg{width:20px;height:20px;}
+      .resenas-vacio span:last-child{flex:1;min-width:200px;}
+      .resenas-otras{margin:0 0 11px;font-size:13.5px;font-weight:600;}
+      .resenas-barras{display:grid;gap:5px;max-width:340px;margin:0 0 16px;}
+      .rb-fila{display:grid;grid-template-columns:34px 1fr 22px;align-items:center;gap:8px;font-size:12px;color:#6B655C;}
+      .rb-fila i{height:7px;border-radius:999px;background:#EAE6DE;overflow:hidden;}
+      .rb-fila b{display:block;height:100%;background:#E0A82E;border-radius:999px;}
       .resena-lista{display:flex;flex-direction:column;gap:11px;}
       .resena-card{border:1px solid #E7E3DC;border-radius:13px;padding:14px 15px;background:#F6F4F0;}
       .resena-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;}
@@ -110,17 +120,45 @@
     </div>`;
   }
 
+  // Cuántas hay de cada estrella (5 → 1), con su barra.
+  function barrasHTML(lista){
+    var filas = "";
+    for(var n=5;n>=1;n--){
+      var c = lista.filter(function(r){ return Math.round(Number(r.estrellas)) === n; }).length;
+      filas += '<div class="rb-fila"><span>' + n + ' ★</span><i><b style="width:' + Math.round(c / lista.length * 100) + '%"></b></i><span>' + c + '</span></div>';
+    }
+    return '<div class="resenas-barras">' + filas + '</div>';
+  }
+
   // ── Reseñas de UN producto (se llama al abrir la vista de producto) ──────────
+  // Siempre sale la sección con el botón para opinar. Si el producto todavía no tiene reseñas, se
+  // muestran las de OTROS productos de la tienda, dichas como tales (nunca se inventan).
+  var pedidoResenas = 0;
   window.renderResenasProducto = async function(codigo){
     inyectarEstilos();
     const cont = document.getElementById("modalResenas");
     if(!cont || !codigo) return;
     cont.innerHTML = "";
+    const turno = ++pedidoResenas;
     const [lista, resumen] = await Promise.all([
       rpc("resenas_producto", { p_codigo: codigo, p_limit: 20 }),
       rpc("resenas_resumen", { p_codigo: codigo }),
     ]);
-    if(!Array.isArray(lista) || lista.length === 0) return; // sin reseñas: no se muestra nada
+    if(turno !== pedidoResenas) return; // ya abrió otro producto
+    if(!Array.isArray(lista)) return;   // sin conexión: no se muestra nada
+    const boton = '<a class="resenas-btn" href="/resena/?p=' + encodeURIComponent(codigo) + '">Escribir una reseña</a>';
+    if(lista.length === 0){
+      const otras = await rpc("resenas_destacadas", { p_limit: 4 });
+      if(turno !== pedidoResenas) return;
+      const hay = Array.isArray(otras) && otras.length > 0;
+      cont.innerHTML = `
+        <section class="resenas">
+          <div class="resenas-cab"><h3>Reseñas</h3>${boton}</div>
+          <p class="resenas-vacio">${estrellasHTML(0)}<span>Este producto todavía no tiene reseñas. ¿Ya lo compró? Sea el primero en opinar.</span></p>
+          ${hay ? '<h4 class="resenas-otras">Clientes que compraron otros productos en HAUSLINE</h4><div class="resena-lista">' + otras.map(function(r){ return cardHTML(r, { mostrarProducto:true }); }).join("") + '</div>' : ""}
+        </section>`;
+      return;
+    }
     const prom = resumen && resumen.promedio ? resumen.promedio : lista.reduce((a,r)=>a+r.estrellas,0)/lista.length;
     const total = resumen && resumen.total ? resumen.total : lista.length;
     cont.innerHTML = `
@@ -128,8 +166,10 @@
         <div class="resenas-cab">
           <h3>Reseñas</h3>
           <span class="resenas-prom">${estrellasHTML(prom)} <span class="num">${Number(prom).toFixed(1)}</span> <span class="cnt">(${total})</span></span>
+          ${boton}
         </div>
-        <div class="resena-lista">${lista.map(cardHTML).join("")}</div>
+        ${lista.length > 1 ? barrasHTML(lista) : ""}
+        <div class="resena-lista">${lista.map(function(r){ return cardHTML(r); }).join("")}</div>
       </section>`;
   };
 

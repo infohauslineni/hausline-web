@@ -32,6 +32,9 @@
     .campo{margin-bottom:16px;}
     .campo label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;}
     .campo label small{font-weight:400;color:var(--suave);}
+    .ayuda{font-size:12.5px;color:var(--gris);line-height:1.45;margin-top:6px;}
+    #codigoPedido{width:100%;height:50px;background:#FBFAF7;border:1px solid var(--borde);border-radius:12px;padding:0 13px;color:var(--tinta);font-size:16px;font-family:inherit;letter-spacing:.04em;text-transform:uppercase;outline:none;}
+    #codigoPedido:focus{border-color:var(--tinta);background:#fff;}
     textarea{width:100%;background:#FBFAF7;border:1px solid var(--borde);border-radius:12px;padding:12px 13px;color:var(--tinta);font-size:16px;font-family:inherit;line-height:1.5;outline:none;resize:vertical;min-height:110px;}
     textarea:focus{border-color:var(--tinta);background:#fff;}
     .foto-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;min-height:92px;border:1.5px dashed #CFC9BE;border-radius:14px;background:#FBFAF7;color:var(--gris);font:500 14px 'Jost',sans-serif;cursor:pointer;padding:14px;text-align:center;}
@@ -69,6 +72,12 @@
       </div>
       <p class="etiqueta" id="etiqueta">Toque las estrellas</p>
 
+      <div class="campo" id="campoCodigo" hidden>
+        <label for="codigoPedido">Código de su pedido <small>(empieza con HS)</small></label>
+        <input id="codigoPedido" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="HS000000">
+        <p class="ayuda">Está en su factura y en los correos de su pedido. Así solo opina quien compró.</p>
+      </div>
+
       <div class="campo">
         <label for="comentario">Su comentario <small>(opcional)</small></label>
         <textarea id="comentario" rows="4" placeholder="¿Qué le pareció el producto, la calidad, la entrega?" maxlength="500"></textarea>
@@ -91,7 +100,7 @@
     </form>
   </div>
 
-  <script src="config.js?v=20261213a"></script>
-  <script src="resena/resena.js?v=20261105b"></script>
+  <script src="/config.js?v=20261213a"></script>
+  <script src="/resena/resena.js?v=20261213c"></script>
 </body>
 </html>

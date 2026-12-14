@@ -148,9 +148,11 @@
       "</div></div>" + (otros ? '<div style="margin-top:12px;border-top:1px solid var(--borde);padding-top:12px">' + otros + "</div>" : "") + "</div>";
   }
 
+  function envioIncluido() { return Boolean(estado.entrega && estado.entrega.costo != null && Number(estado.entrega.costo) === 0); }
   function bloqueEntrega() {
     var p = estado.p, d = estado.elegida, ent = estado.entrega;
-    var costo = C.costoDelivery(d, estado.tarifas);
+    // Envío en 0 = ya viene incluido en el precio (Cargotrans hasta su casa).
+    var incluido = envioIncluido(), costo = incluido ? 0 : C.costoDelivery(d, estado.tarifas);
     var html = '<section class="cta-card cta-pad" style="margin-top:12px">' +
       '<div class="cta-listo"><span class="cta-listo-ic">' + CAMION + '</span><div><h2 style="margin:0;font-size:17px;font-weight:600">¡Su pedido ya está disponible!</h2><p class="cta-sub" style="margin-top:4px;font-size:14px">Su pedido ya se encuentra en Nicaragua. Solicite el envío a su dirección registrada.</p></div></div>';
     if (ent && ent.solicitada_at) {
@@ -166,7 +168,7 @@
     html += '<div class="cta-dir"><div style="display:flex;gap:10px;padding:14px">' + PIN + '<div><b style="display:block;font-weight:600">' + esc(d.nombre) + "</b>" +
       C.lineasDireccion(d).map(function (l) { return '<span class="cta-prod" style="margin:0;white-space:normal">' + esc(l) + "</span>"; }).join("") + "</div></div>" +
       '<div style="position:relative"><div id="mapaEntrega"></div>' + (mapsUrl ? '<a class="cta-mapa-btn" href="' + esc(mapsUrl) + '" target="_blank" rel="noopener noreferrer">Ver en mapa</a>' : "") + "</div></div>" +
-      '<div class="cta-kv" style="margin-top:12px;border-top:0"><span>Costo de delivery</span><b>' + esc(costo != null ? C.monto(costo) : "A cotizar por WhatsApp") + "</b></div>" +
+      '<div class="cta-kv" style="margin-top:12px;border-top:0"><span>' + (incluido ? "Envío por Cargotrans" : "Costo de delivery") + "</span><b>" + esc(incluido ? "Incluido" : costo != null ? C.monto(costo) : "A cotizar por WhatsApp") + "</b></div>" +
       (Number(p.saldo || 0) > 0.01 ? '<div class="cta-kv"><span>Saldo pendiente del pedido</span><b>' + esc(C.monto(p.saldo, p.moneda)) + "</b></div>" : "") +
       '<button type="button" class="cta-btn" id="solicitar" style="margin-top:14px">' + (ent && ent.solicitada_at ? "Volver a solicitar envío" : "Solicitar envío a esta dirección") + "</button>" +
       '<div style="text-align:center;margin-top:18px"><p style="margin:0;font-weight:600;font-size:14px">¿Necesita cambiar su dirección?</p><p class="cta-nota" style="margin-top:2px">Puede actualizarla antes de solicitar el envío.</p>' +
@@ -395,7 +397,7 @@
       var c = C.costoDelivery(d, estado.tarifas);
       var on = estado.elegida && d.id === estado.elegida.id;
       return '<button type="button" class="cta-opcion' + (on ? " on" : "") + '" data-id="' + esc(d.id) + '"><span class="radio"></span><span style="min-width:0;flex:1"><b style="font-weight:600">' + esc(d.nombre) + "</b>" + (d.predeterminada ? ' <span class="cta-pill">Predeterminada</span>' : "") +
-        '<span class="cta-prod" style="margin:2px 0 0">' + esc(d.direccion + ", " + d.ciudad) + '</span><span class="cta-prod" style="margin:0">Delivery: ' + esc(c != null ? C.monto(c) : "a cotizar") + "</span></span></button>";
+        '<span class="cta-prod" style="margin:2px 0 0">' + esc(d.direccion + ", " + d.ciudad) + '</span><span class="cta-prod" style="margin:0">' + esc(envioIncluido() ? "Envío incluido" : "Delivery: " + (c != null ? C.monto(c) : "a cotizar")) + "</span></span></button>";
     }).join("") +
       '<div class="cta-botones" style="margin-top:14px">' +
       (estado.elegida ? '<a class="cta-btn linea chico" href="/cuenta/direccion/?id=' + encodeURIComponent(estado.elegida.id) + "&volver=" + volver + '">Editar esta</a>' : "<span></span>") +
@@ -414,10 +416,11 @@
     var h = C.hoja('<div style="text-align:center;padding:26px 0"><span class="cta-spin"></span><p style="font-weight:600;font-size:17px;margin:16px 0 4px">Solicitando envío</p><p class="cta-nota">Estamos registrando su solicitud…</p></div>');
     try {
       var inicio = Date.now();
+      var incluido = envioIncluido();
       var r = await C.solicitarEntrega(p.codigo, d.id);
       var falta = 700 - (Date.now() - inicio); if (falta > 0) await new Promise(function (ok) { setTimeout(ok, falta); });
       estado.entrega = r;
-      var msg = C.mensajeEnvio(p.codigo, d, r && r.costo != null ? Number(r.costo) : C.costoDelivery(d, estado.tarifas));
+      var msg = C.mensajeEnvio(p.codigo, d, incluido ? 0 : r && r.costo != null ? Number(r.costo) : C.costoDelivery(d, estado.tarifas));
       h.panel.innerHTML = '<div style="text-align:center"><span class="cta-wa-badge">' + WA + '</span><p style="font-weight:600;font-size:18px;margin:12px 0 4px">Solicitud registrada</p><p class="cta-nota" style="font-size:14px;margin:0 auto;max-width:300px">Será redirigido a WhatsApp para confirmar su entrega con HAUSLINE.</p></div>' +
         '<div class="cta-wa"><div class="cta-wa-h"><span class="cta-wa-av">H</span><span><b>HAUSLINE</b><small>en línea</small></span></div><div class="cta-wa-b"><p class="cta-wa-msg">' + esc(msg) + "<small>✓✓</small></p></div></div>" +
         '<a class="cta-btn cta-btn-wa" style="margin-top:16px" href="' + esc(C.linkWhatsApp(msg)) + '" target="_blank" rel="noopener noreferrer" id="abrirWa">' + WA + " Abrir WhatsApp</a>" +

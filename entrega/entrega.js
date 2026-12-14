@@ -22,6 +22,7 @@
     var cs = function(u){ return "C$" + (Math.ceil(Number(u) * tc / 10) * 10).toLocaleString("en-US"); };
     var us = function(u){ return "US$" + Number(u).toFixed(2); };
     var envio = d.costo_envio != null ? Number(d.costo_envio) : null;
+    var incluido = envio === 0; // el precio ya trae el envío por Cargotrans
     var saldo = Number(d.saldo) || 0;
     var depActual = d.departamento || "";
     caja.innerHTML =
@@ -33,9 +34,9 @@
       + '<div class="campo"><label>Punto de referencia</label><input id="ref" placeholder="Opcional" value="' + esc(d.referencia || (String(d.direccion || "").split(" · Ref: ")[1] || "")) + '"></div>'
       + '<div class="resumen">'
       +   (saldo > 0.01 ? '<div class="fila"><span>Saldo del pedido</span><b>' + us(saldo) + '</b></div>' : '<div class="fila"><span>Pedido</span><b>Pagado ✓</b></div>')
-      +   '<div class="fila"><span>Envío</span><b>' + (envio != null ? us(envio) : "A cotizar") + '</b></div>'
+      +   '<div class="fila"><span>Envío</span><b>' + (incluido ? "Incluido (Cargotrans)" : envio != null ? us(envio) : "A cotizar") + '</b></div>'
       +   (envio != null ? '<div class="fila total"><span>Total a pagar</span><b>' + us(saldo + envio) + ' · ' + cs(saldo + envio) + '</b></div>' : '')
-      +   '<p class="nota">Si cambia de departamento, el envío se ajusta a la tarifa de ese lugar y se lo confirmamos por WhatsApp.</p>'
+      +   (incluido ? '<p class="nota">Se lo enviamos por Cargotrans hasta su casa.</p>' : '<p class="nota">Si cambia de departamento, el envío se ajusta a la tarifa de ese lugar y se lo confirmamos por WhatsApp.</p>')
       + '</div>'
       + '<div class="error oculto" id="err"></div>'
       + '<button class="btn" id="ok" type="button">Confirmar dirección de entrega</button>'
@@ -52,9 +53,9 @@
           err.textContent = r && r.motivo === "cerrado" ? "Este pedido ya fue entregado o cancelado." : "No pudimos guardar la dirección. Pruebe de nuevo o escríbanos por WhatsApp.";
           err.classList.remove("oculto"); boton.disabled = false; boton.textContent = "Confirmar dirección de entrega"; return;
         }
-        var e2 = r.costo_envio != null ? Number(r.costo_envio) : null;
+        var e2 = incluido ? 0 : r.costo_envio != null ? Number(r.costo_envio) : null;
         caja.innerHTML = '<div class="ok"><div class="icono">✅</div><h1>¡Listo, gracias!</h1>'
-          + '<p class="sub">Se lo enviamos a <b>' + esc(dir) + ', ' + esc(dep) + '</b>.' + (e2 != null ? ' Total a pagar con envío: <b>' + us(saldo + e2) + ' (' + cs(saldo + e2) + ')</b>.' : '') + ' Le escribimos por WhatsApp para coordinar la entrega.</p>'
+          + '<p class="sub">Se lo enviamos a <b>' + esc(dir) + ', ' + esc(dep) + '</b>.' + (incluido && saldo <= 0.01 ? ' El envío va por Cargotrans y ya está incluido: no tiene que pagar nada más.' : e2 != null ? ' Total a pagar con envío: <b>' + us(saldo + e2) + ' (' + cs(saldo + e2) + ')</b>.' : '') + ' Le escribimos por WhatsApp para coordinar la entrega.</p>'
           + '<a class="btn sec" href="/">Seguir viendo la tienda</a></div>';
       }).catch(function(){ err.textContent = "Sin conexión. Revise su internet e intente de nuevo."; err.classList.remove("oculto"); boton.disabled = false; boton.textContent = "Confirmar dirección de entrega"; });
     });

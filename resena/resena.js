@@ -14,9 +14,15 @@
 
   var elCod = document.getElementById("cod");
   if(codigo && elCod) elCod.textContent = "Pedido " + codigo;
+  // Entró desde la ficha de un producto ("Escribir una reseña"): falta el código de su pedido.
+  var pideCodigo = !codigo, campoCodigo = document.getElementById("codigoPedido");
+  if(pideCodigo){
+    document.getElementById("campoCodigo").hidden = false;
+    if(prod && elCod) elCod.textContent = "Producto " + prod;
+  }
 
   // Una sola reseña por producto del pedido: si ya la envió, no se muestra el formulario.
-  var CLAVE = "hausline_resena_" + codigo.toUpperCase() + (prod ? "_" + prod.toUpperCase() : "");
+  function clave(){ return "hausline_resena_" + codigo.toUpperCase() + (prod ? "_" + prod.toUpperCase() : ""); }
   function yaEnviada(){
     document.getElementById("caja").innerHTML =
       '<div class="logo">HAUSLINE</div>' +
@@ -27,7 +33,7 @@
         '<a class="volver" href="/">Volver a la tienda</a>' +
       '</div>';
   }
-  function marcarEnviada(){ try { localStorage.setItem(CLAVE, "1"); localStorage.setItem("hausline_encuesta_" + codigo.toUpperCase(), "1"); } catch(e) {} }
+  function marcarEnviada(){ try { localStorage.setItem(clave(), "1"); localStorage.setItem("hausline_encuesta_" + codigo.toUpperCase(), "1"); } catch(e) {} }
   if(codigo){
     fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resenaEstado: true, codigo: codigo, producto: prod || null }) })
       .then(function(r){ return r.json(); })
@@ -91,7 +97,8 @@
   function mostrarErr(m){ err.textContent = m; err.style.display = "block"; }
   var ERRORES = {
     codigo: "El enlace de la reseña no es válido. Ábralo de nuevo desde su correo.",
-    pedido: "No encontramos ese pedido. Ábralo de nuevo desde su correo.",
+    pedido: "No encontramos ese pedido. Revise el código: está en su factura y en sus correos.",
+    producto: "Ese pedido no incluye este producto. Revise el código, o abra la reseña desde el correo de su pedido.",
     demasiadas: "Este pedido ya tiene reseñas registradas. ¡Gracias!",
     ya_enviada: "Ya recibimos su reseña de este producto. ¡Gracias!",
     foto_grande: "La foto es muy pesada. Pruebe con otra.",
@@ -101,6 +108,10 @@
   form.addEventListener("submit", async function(e){
     e.preventDefault();
     err.style.display = "none";
+    if(pideCodigo){
+      codigo = campoCodigo.value.replace(/\s+/g, "").toUpperCase();
+      if(!/^[A-Z]{1,4}-?\d{3,10}$/.test(codigo)){ codigo = ""; campoCodigo.focus(); return mostrarErr("Escriba el código de su pedido. Empieza con HS."); }
+    }
     if(!codigo) return mostrarErr(ERRORES.codigo);
     if(!estrellas) return mostrarErr("Elija cuántas estrellas.");
     var btn = document.getElementById("enviar");
@@ -109,7 +120,7 @@
       var res = await fetch(API, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resenaPublica: true, codigo: codigo, estrellas: estrellas, comentario: document.getElementById("comentario").value.trim(), producto: prod || null, foto: foto })
+        body: JSON.stringify({ resenaPublica: true, codigo: codigo, estrellas: estrellas, comentario: document.getElementById("comentario").value.trim(), producto: prod || null, exacto: pideCodigo && !!prod, foto: foto })
       });
       var data = await res.json().catch(function(){ return null; });
       if(data && data.error === "ya_enviada"){ marcarEnviada(); return yaEnviada(); }
