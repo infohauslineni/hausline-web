@@ -16,6 +16,11 @@
   var ENVCFG  = { estandar:(typeof HAUSLINE_ENVIO !== "undefined" && HAUSLINE_ENVIO.estandar) || {dias:"20 a 25 días",recargo:0}, rapido:{recargo:0} };
   // Envío incluido en el precio (config.js): costo por producto, Cargotrans hasta la casa.
   var ENVINC  = (typeof HAUSLINE_ENVIO_INCLUIDO !== "undefined" && HAUSLINE_ENVIO_INCLUIDO.activo) ? HAUSLINE_ENVIO_INCLUIDO : null;
+  // Envío internacional (país distinto de Nicaragua): US$15 una vez por compra y pago completo.
+  // Espejo de public.envio_internacional_monto() (la base es la que cobra).
+  var ENVINTL = (typeof HAUSLINE_ENVIO_INTERNACIONAL !== "undefined" && Number(HAUSLINE_ENVIO_INTERNACIONAL) >= 0) ? Number(HAUSLINE_ENVIO_INTERNACIONAL) : 15;
+  function esIntlPais(p){ return !!(p && p !== "Nicaragua"); }
+  function envioIntlDe(metodo){ return Math.round(tj(ENVINTL, metodo) * 100) / 100; }
   var LOGOS   = (typeof LOGOS_TARJETA !== "undefined") ? LOGOS_TARJETA : "";
   // Pedido en curso. Los que traían "envío rápido" (ya no existe) pasan al envío único.
   function leerPend(){
@@ -197,6 +202,8 @@
   var TARJ = (typeof HAUSLINE_TARJETA!=="undefined" && HAUSLINE_TARJETA && HAUSLINE_TARJETA.activo) ? HAUSLINE_TARJETA : null;
   function tj(v, metodo){ return (metodo==="tarjeta" && typeof precioTarjeta==="function") ? precioTarjeta(v) : (Number(v)||0); }
   function metodoExtra(ct){ return (ct && ct.metodo==="tarjeta") ? { p_metodo:"tarjeta" } : {}; }
+  // El país solo se manda si NO es Nicaragua (la base cobra el envío internacional y el total).
+  function paisExtra(ct){ return (ct && esIntlPais(ct.pais)) ? { p_pais:ct.pais } : {}; }
   function waTarjeta(codigo, monto, nombre){
     return "https://wa.me/"+WA+"?text="+encodeURIComponent("Hola"+(nombre?", soy "+nombre:"")+". Quiero pagar con tarjeta mi pedido "+codigo+" por "+usd(monto)+" ("+nio(cordobas(monto))+"). ¿Me envía el link de pago, por favor?");
   }
@@ -240,8 +247,8 @@
     var rows = '<div class="sum-row"><span>Subtotal</span><span class="v">'+usd(o.subtotal)+'</span></div>';
     if(o.descTransfer>0.004) rows += '<div class="sum-row"><span>Descuento</span><span class="v" style="color:var(--ok)">− '+usd(o.descTransfer)+'</span></div>';
     if(o.descuento>0) rows += '<div class="sum-row"><span>Descuento'+(o.cuponCodigo?" ("+esc(o.cuponCodigo)+")":"")+'</span><span class="v" style="color:var(--ok)">− '+usd(o.descuento)+'</span></div>';
-    rows += '<div class="sum-row"><span>Envío</span><span class="v">'
-      + (o.envioIntl ? 'A cotizar' : o.faltaDir ? '<em class="sum-falta">Según su dirección</em>' : (ENVINC&&!o.sinEnvioInc) ? '<em class="sum-inc">Gratis</em>' : 'Por coordinar')+'</span></div>';
+    rows += '<div class="sum-row"><span>'+(o.envioIntl ? 'Envío internacional' : 'Envío')+'</span><span class="v">'
+      + (o.envioIntl ? (Number(o.envioIntlMonto) > 0 ? usd(o.envioIntlMonto) : 'A cotizar') : o.faltaDir ? '<em class="sum-falta">Según su dirección</em>' : (ENVINC&&!o.sinEnvioInc) ? '<em class="sum-inc">Gratis</em>' : 'Por coordinar')+'</span></div>';
     var grand = '<div class="sum-grand"><span class="lb">'+(o.parcial?"Anticipo hoy":"Total a pagar")+'</span><span class="amt"><b>'+usd(o.ahora)+'</b><small>≈ '+nio(cordobas(o.ahora))+'</small></span></div>';
     var pill = o.parcial ? '<div style="text-align:right"><span class="sum-pill">'+(o.fijo?'Apartado':'Abono 50%')+' · total '+usd(o.total)+'</span></div>' : '';
     var code = o.codigo ? '<div class="sum-code"><span>Código de pedido</span><b>'+esc(o.codigo)+'</b></div>' : '';
@@ -366,7 +373,7 @@
   function ubicIntl(){ return '<div class="row"><div class="field"><label class="label">Ciudad *</label><input class="input" name="ciudad" autocomplete="address-level2" placeholder="Ej. Miami" required></div><div class="field"><label class="label">Estado / Provincia</label><input class="input" name="estado" autocomplete="address-level1" placeholder="Opcional"></div></div>'
     +'<div class="field"><label class="label">Dirección completa *</label><input class="input" name="direccion" autocomplete="street-address" placeholder="Calle, número, apto." required></div>'
     +'<div class="row"><div class="field"><label class="label">Código postal</label><input class="input" name="cp" autocomplete="postal-code" placeholder="Opcional"></div><div class="field"><label class="label">Referencia</label><input class="input" name="ref" placeholder="Opcional"></div></div>'
-    +'<div class="note">🌍 <b>Envío internacional:</b> el costo del envío se cotiza por WhatsApp según su país. El precio que ve es solo del producto; el tiempo y costo de entrega se confirman antes de procesar el pedido.</div>'; }
+    +'<div class="note">🌍 <b>Envío internacional:</b> se suman '+usd(ENVINTL)+' de envío a su compra y el pedido se paga completo (sin abono del 50 %). El tiempo de entrega se lo confirmamos por WhatsApp.</div>'; }
   // Lee y valida la ubicación. `pais` es el objeto {n,i,d} del selector.
   // ---- Datos correctos: con ellos se envía y se cobra, así que se revisan campo por campo ----
   var DOMINIOS_MAL={ "gmial.com":"gmail.com","gmai.com":"gmail.com","gmal.com":"gmail.com","gamil.com":"gmail.com","gmail.co":"gmail.com","gmail.con":"gmail.com","gmail.cm":"gmail.com","gmail.om":"gmail.com","gmaill.com":"gmail.com","gmil.com":"gmail.com","hotmial.com":"hotmail.com","hotmal.com":"hotmail.com","hotmai.com":"hotmail.com","hotmail.con":"hotmail.com","hotmail.co":"hotmail.com","outlok.com":"outlook.com","outlook.con":"outlook.com","yaho.com":"yahoo.com","yahoo.con":"yahoo.com","iclod.com":"icloud.com","icloud.con":"icloud.com" };
@@ -429,6 +436,8 @@
       if(prev.cupon) cupon=prev.cupon;
       if(prev.pago==="50" && metodo!=="tarjeta" && !inmediataPend(pend)) pago="50";
     }
+    // Fuera de Nicaragua se paga completo (sin 50 % ni apartado).
+    if(intlFlag) pago="total";
 
     function recargoDe(envio,c,fijo){ return envio==="rapido" && !fijo?(Number(ENVCFG.rapido.recargo)||0)*c:0; }
     function descCupon(base){ if(!cupon) return 0; var d=cupon.tipo==="porcentaje"?base*cupon.valor/100:Math.min(cupon.valor,base); return Math.round(d*100)/100; }
@@ -442,14 +451,17 @@
       var desc=0, descLabel="";
       if(cupon){ desc=descCupon(bruto); descLabel=cupon.codigo; }
       else { var pr=mejorPromo(bruto, totalCant); if(pr){ desc=descFuente(pr.tipo, pr.valor, bruto); descLabel="Promo: "+pr.nombre; } }
-      var total=Math.max(0,Math.round((bruto-desc)*100)/100);
-      return { items:items, subtotal:bruto, descuento:desc, descLabel:descLabel, total:total, anticipo:anticipoTotal(items,total,bruto), ahora:pago==="50"?anticipoTotal(items,total,bruto):total };
+      // Envío internacional: aparte del subtotal (no lleva descuento), sumado al total.
+      var envIntl=intlFlag?envioIntlDe(metodo):0;
+      var neto=Math.max(0,Math.round((bruto-desc)*100)/100), total=Math.round((neto+envIntl)*100)/100;
+      return { items:items, subtotal:bruto, descuento:desc, descLabel:descLabel, total:total, envioIntl:envIntl, anticipo:anticipoTotal(items,neto,bruto), ahora:(pago==="50" && !intlFlag)?anticipoTotal(items,neto,bruto):total };
     }
-    function totalCon(m){ var antes=metodo; metodo=m; var t=calc(); metodo=antes; return (pago==="50" && m!=="tarjeta") ? t.anticipo : t.total; }
+    function totalCon(m){ var antes=metodo; metodo=m; var t=calc(); metodo=antes; return (pago==="50" && m!=="tarjeta" && !intlFlag) ? t.anticipo : t.total; }
     // Opciones de "¿Cuánto paga ahora?" según el método: con tarjeta solo el total.
     function pagoTilesHTML(){
       if(inmediataPend(pend)) return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Entrega inmediata: ya está en Nicaragua</small></button></div>';
       if(metodo==="tarjeta") return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Con tarjeta se paga el total del pedido</small></button></div>';
+      if(intlFlag) return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Los envíos fuera de Nicaragua se pagan completos</small></button></div>';
       if(soloApartar) return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="50"><b>Apartar con <span data-apartar>'+usd(calc().anticipo)+'</span></b><small>El resto lo paga cuando el producto esté en Nicaragua</small></button></div>';
       return '<div class="tiles" data-pago><button type="button" class="tile'+(pago==="total"?" sel":"")+'" data-p="total"><b>Pagar todo</b><small>El total completo</small></button><button type="button" class="tile'+(pago==="50"?" sel":"")+'" data-p="50"><b>Abono 50%</b><small>La mitad ahora</small></button></div>';
     }
@@ -470,7 +482,7 @@
     function sumOpts(){ var t=calc();
       // Transferencia: se muestra el precio de lista y el descuento aparte (no un precio "más bajo" a secas).
       var lista=null; if(TARJ && metodo==="transferencia"){ var antes=metodo; metodo="tarjeta"; lista=calc(); metodo=antes; }
-      return { items:lista?lista.items:t.items, subtotal:lista?lista.subtotal:t.subtotal, descTransfer:lista?Math.round((lista.subtotal-t.subtotal)*100)/100:0, descuento:t.descuento, cuponCodigo:t.descLabel, total:t.total, ahora:t.ahora, parcial:pago==="50", fijo:conAnticipoFijo(t.items), envioDias:diasEnvio(envioFlag,pend), envioFlag:envioFlag, prep:prepPend(pend), demora:demoraPend(pend), envioIntl:intlFlag, faltaDir:!dirOk };
+      return { items:lista?lista.items:t.items, subtotal:lista?lista.subtotal:t.subtotal, descTransfer:lista?Math.round((lista.subtotal-t.subtotal)*100)/100:0, descuento:t.descuento, cuponCodigo:t.descLabel, total:t.total, ahora:t.ahora, parcial:pago==="50" && !intlFlag, fijo:conAnticipoFijo(t.items), envioDias:diasEnvio(envioFlag,pend), envioFlag:envioFlag, prep:prepPend(pend), demora:demoraPend(pend), envioIntl:intlFlag, envioIntlMonto:t.envioIntl, faltaDir:!dirOk };
     }
     function pintarResumen(){ var s=$("resumen"), m=usd(calc().ahora); if(s) s.innerHTML=resumenHTML(sumOpts());
       var t=$("ck").querySelector("[data-sumtot]"); if(t) t.textContent=m;
@@ -623,14 +635,16 @@
       form.querySelector("[data-ubic]").innerHTML=intlFlag?ubicIntl():ubicNI();
       // El teléfono ya se escribió en el paso 1: no se le cambia el prefijo por elegir otro país.
       if(!telManual && !form.whatsapp.value.trim()){ dialSel=p; actualizarDial(); }
-      revisarPasos(); pintarResumen();
+      // Fuera de Nicaragua: pago completo + envío internacional (se repintan opciones y montos).
+      if(intlFlag) pago="total";
+      revisarPasos(); refrescarMetodo();
     }); });
     $("ck").querySelector("[data-dialbtn]").addEventListener("click", function(){ abrirPaisPicker(function(p){ dialSel=p; telManual=true; actualizarDial(); revisarPasos(); }); });
     if(form.cantidad) form.cantidad.addEventListener("input", function(){ cant=Math.min(20,Math.max(1,parseInt(form.cantidad.value,10)||1)); refrescarMetodo(); });
     // Al cambiar el método (o el pago), se repintan los montos de los botones y el resumen.
     function wirePago(){ $("ck").querySelectorAll("[data-pago] .tile").forEach(function(b){ b.addEventListener("click", function(){ pago=b.getAttribute("data-p"); $("ck").querySelectorAll("[data-pago] .tile").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); refrescarMetodo(); }); }); }
     function refrescarMetodo(){
-      if(metodo==="tarjeta") pago="total"; else if(soloApartar) pago="50";
+      if(metodo==="tarjeta" || intlFlag) pago="total"; else if(soloApartar) pago="50";
       var pb=$("ck").querySelector("[data-pago-box]"); if(pb){ pb.innerHTML=pagoTilesHTML(); wirePago(); }
       var box=$("ck").querySelector("[data-metodos-box]"); if(box){ box.innerHTML=metodoTilesHTML(); wireMetodo(); }
       var ap=$("ck").querySelector("[data-apartar]"); if(ap) ap.textContent=usd(calc().anticipo);
@@ -730,13 +744,13 @@
     if(pend.tipo==="carrito"){
       var envioFlag = ct.envio || (pend.items.some(function(it){return it.envio==="rapido";})?"rapido":"estandar");
       var payload = pend.items.map(function(it){ var c=Number(it.cantidad)||1; return { producto:it.nombre, producto_codigo:it.codigo||null, marca:it.marca||null, talla:it.talla||null, color:it.color||null, cantidad:c, precio_unitario:it.precioUnitario||0, recargo:(it.envio==="rapido" && !(Number(it.anticipo)>0)?(Number(ENVCFG.rapido.recargo)||0)*c:0), envio:(it.envio==="rapido" && !(Number(it.anticipo)>0))?"rapido":"estandar", imagen:it.imagen||null }; });
-      var r1=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_carrito",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_envio:envioFlag,p_pago:(ct.metodo==="tarjeta"?"total":ct.pago),p_cupon_codigo:ct.cupon?ct.cupon.codigo:null,p_items:payload},metodoExtra(ct)))});
+      var r1=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_carrito",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_envio:envioFlag,p_pago:((ct.metodo==="tarjeta"||esIntlPais(ct.pais))?"total":ct.pago),p_cupon_codigo:ct.cupon?ct.cupon.codigo:null,p_items:payload},metodoExtra(ct),paisExtra(ct)))});
       if(!r1.ok) throw await errorHttp(r1,"crear"); codigo=String(await r1.json());
       try{ localStorage.removeItem("hausline_carrito"); }catch(_){}
     } else {
       var p=pend.producto, c2=Math.max(1,parseInt(pend.opts.cantidad,10)||1);
       var rec=(pend.opts.envio==="rapido" && !(Number(pend.producto.anticipo)>0)?(Number(ENVCFG.rapido.recargo)||0)*c2:0);
-      var r2=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_publica",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_producto:p.nombre,p_producto_codigo:p.codigo||null,p_marca:p.marca||null,p_talla:pend.opts.talla||null,p_color:pend.opts.color||null,p_cantidad:c2,p_precio_unitario:p.precio,p_envio:pend.opts.envio==="rapido"?"rapido":"estandar",p_recargo:rec,p_pago:(ct.metodo==="tarjeta"?"total":ct.pago),p_imagen:p.imagen||null,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null},metodoExtra(ct)))});
+      var r2=await (typeof hauslineFetchSolicitud==="function"?hauslineFetchSolicitud:fetch)(SB_URL+"rpc/crear_solicitud_publica",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:(typeof hauslineAuthHeader==="function"?hauslineAuthHeader():"Bearer "+SB_KEY)},body:JSON.stringify(Object.assign({p_nombre:ct.nombre,p_whatsapp:ct.whatsapp,p_correo:ct.correo,p_ciudad:ct.ciudad,p_direccion:ct.direccion,p_producto:p.nombre,p_producto_codigo:p.codigo||null,p_marca:p.marca||null,p_talla:pend.opts.talla||null,p_color:pend.opts.color||null,p_cantidad:c2,p_precio_unitario:p.precio,p_envio:pend.opts.envio==="rapido"?"rapido":"estandar",p_recargo:rec,p_pago:((ct.metodo==="tarjeta"||esIntlPais(ct.pais))?"total":ct.pago),p_imagen:p.imagen||null,p_cupon_codigo:ct.cupon?ct.cupon.codigo:null},metodoExtra(ct),paisExtra(ct)))});
       if(!r2.ok) throw await errorHttp(r2,"crear"); codigo=String(await r2.json());
     }
     codigoCreado = codigo;
@@ -764,7 +778,7 @@
     await cargarPromos();
     var pend=leerPend();
     if(!pend || !pend.contacto){ estado("Empiece su pedido", "Elija un producto en la tienda y complete sus datos para pagar."); return; }
-    var esCarrito=pend.tipo==="carrito"; var ct=pend.contacto; var pago = (ct.pago==="50" && ct.metodo!=="tarjeta")?"50":"total";
+    var esCarrito=pend.tipo==="carrito"; var ct=pend.contacto; var intl=esIntlPais(ct.pais); var pago = (ct.pago==="50" && ct.metodo!=="tarjeta" && !intl)?"50":"total";
     var metodo = (TARJ && ct.metodo==="tarjeta") ? "tarjeta" : "transferencia";
     function recargoDe(envio,c,fijo){ return envio==="rapido" && !fijo?(Number(ENVCFG.rapido.recargo)||0)*c:0; }
     var bruto=0, sumItems=[];
@@ -775,15 +789,16 @@
     var desc=0, descLabel="";
     if(ct.cupon){ desc=descFuente(ct.cupon.tipo, ct.cupon.valor, bruto); descLabel=ct.cupon.codigo; }
     else { var pr=mejorPromo(bruto, totalCant); if(pr){ desc=descFuente(pr.tipo, pr.valor, bruto); descLabel="Promo: "+pr.nombre; } }
-    var total=Math.max(0,Math.round((bruto-desc)*100)/100);
-    var ahora = pago==="50"?anticipoTotal(sumItems,total,bruto):total;
+    var neto=Math.max(0,Math.round((bruto-desc)*100)/100);
+    var envIntl=intl?envioIntlDe(metodo):0, total=Math.round((neto+envIntl)*100)/100;
+    var ahora = pago==="50"?anticipoTotal(sumItems,neto,bruto):total;
     // Transferencia: productos y subtotal con el precio de lista + la línea del descuento.
     var listaItems=sumItems, listaBruto=bruto;
     if(TARJ && metodo==="transferencia"){
       listaBruto=0; listaItems=sumItems.map(function(it, i){ var o=esCarrito?pend.items[i]:pend.producto, c=Number(it.cantidad)||1, fj=Number(o.anticipo)>0; var lp=tj(esCarrito?o.precioUnitario:o.precio,"tarjeta")*c+tj(recargoDe(esCarrito?o.envio:pend.opts.envio,c,fj),"tarjeta"); listaBruto+=lp; return Object.assign({}, it, { lineTotal:lp }); });
       listaBruto=Math.round(listaBruto*100)/100;
     }
-    var sumHTML=resumenHTML({ items:listaItems, subtotal:listaBruto, descTransfer:Math.round((listaBruto-bruto)*100)/100, descuento:desc, cuponCodigo:descLabel, total:total, ahora:ahora, parcial:pago==="50", fijo:conAnticipoFijo(sumItems), envioIntl: !!(ct.pais && ct.pais!=="Nicaragua"), demora:demoraPend(pend) });
+    var sumHTML=resumenHTML({ items:listaItems, subtotal:listaBruto, descTransfer:Math.round((listaBruto-bruto)*100)/100, descuento:desc, cuponCodigo:descLabel, total:total, ahora:ahora, parcial:pago==="50", fijo:conAnticipoFijo(sumItems), envioIntl:intl, envioIntlMonto:envIntl, demora:demoraPend(pend) });
 
     if(metodo==="tarjeta"){ renderTarjetaPreorden(pend, ahora, sumHTML); return; }
     $("ck").innerHTML='<div class="grid"><div class="col-main">'
@@ -924,10 +939,12 @@
     var codigo=grupo||items.map(function(s){return s.codigo;}).join(",");
     ultimoEstado=c.estado;
     var pagado=c.estado==="pagado", vencido=c.estado==="vencido";
-    var sumItems=items.map(function(s){ return { nombre:s.producto, marca:s.marca, talla:s.talla, imagen:s.imagen, cantidad:s.cantidad, lineTotal:s.total }; });
+    // El envío internacional viene dentro del total del primer producto: se separa para mostrarlo aparte.
+    var envIntlSrv=items.reduce(function(t,s){ return t+(Number(s.envio_internacional)||0); },0);
+    var sumItems=items.map(function(s){ return { nombre:s.producto, marca:s.marca, talla:s.talla, imagen:s.imagen, cantidad:s.cantidad, lineTotal:Math.round(((Number(s.total)||0)-(Number(s.envio_internacional)||0))*100)/100 }; });
     // Internacional: lo dice la base; si no, los datos que el cliente llenó en este mismo teléfono.
     var pvIntl=leerPend(), esIntl=items.some(function(s){ return s.internacional===true; }) || !!(pvIntl && pvIntl.contacto && pvIntl.contacto.pais && pvIntl.contacto.pais!=="Nicaragua");
-    var sumHTML=resumenHTML({ items:sumItems, subtotal:c.total, descuento:0, total:c.total, ahora:c.ahora, parcial:c.parcial, fijo:c.fijo, codigo:codigo, envioIntl:esIntl });
+    var sumHTML=resumenHTML({ items:sumItems, subtotal:Math.round((c.total-envIntlSrv)*100)/100, descuento:0, total:c.total, ahora:c.ahora, parcial:c.parcial, fijo:c.fijo, codigo:codigo, envioIntl:esIntl, envioIntlMonto:envIntlSrv });
 
     if(pagado){
       $("ck").innerHTML='<div class="grid"><div class="col-main">'

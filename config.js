@@ -64,6 +64,11 @@ function ahorroTransferenciaPct(usd){
 // Hay UN SOLO envío para todos los productos por encargo (antes había estándar y rápido).
 // "preparacion" = días aprox. que tarda el proveedor en preparar el pedido; el resto del
 // rango es tiempo de tránsito, que empieza a contar cuando el pedido sale en camino.
+// Envío internacional (clientes que eligen un país distinto de Nicaragua en el checkout): se
+// cobra UNA vez por compra y esos pedidos se pagan completos (sin abono del 50 %).
+// Debe ser igual a public.envio_internacional_monto() en Supabase (la base es la que cobra).
+const HAUSLINE_ENVIO_INTERNACIONAL = 15;
+
 const HAUSLINE_ENVIO = {
   estandar: { id:"estandar", etiqueta:"Envío", dias:"20 a 25 días", diasMin:20, diasMax:25, preparacion:"4 a 5 días", prepMin:4, prepMax:5, recargo:0 }
 };
