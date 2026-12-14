@@ -379,7 +379,7 @@
     if(n==="whatsapp"){ var t=telLimpio(v, dial); return dial==="505" ? (/^[578]\d{7}$/.test(t) ? "" : "Revise su WhatsApp: son 8 dígitos (ej. 8890 1122).") : (t.length>=7 && t.length<=15 ? "" : "Introduzca un número de WhatsApp válido."); }
     if(n==="correo") return !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "El correo no es válido. Revíselo (ej. nombre@correo.com)." : correoCorregido(v) ? "Revise su correo. ¿Es "+correoCorregido(v)+"?" : "";
     if(n==="municipio") return v.length>=3 ? "" : "Escriba su municipio o ciudad.";
-    if(n==="direccion") return v.length>=(intl?5:10) && /\s/.test(v) ? "" : "Escriba la dirección completa: barrio, calle y número de casa o señas.";
+    if(n==="direccion") return v.length>=(intl?5:8) && /\s/.test(v) ? "" : "Falta detallar la dirección. Ejemplo: Barrio Guanuca, del parque 2 cuadras al sur, casa 14.";
     return "";
   }
   function leerUbic(form, pais){
@@ -502,7 +502,7 @@
       +     '<div class="field"><label class="label">Correo electrónico</label><input class="input" name="correo" type="email" inputmode="email" autocomplete="email" placeholder="sucorreo@correo.com" required><p class="ayuda">Aquí le llega la confirmación y el seguimiento. Si no termina su pedido, le recordamos su carrito una sola vez.</p></div>'
       +     '<label class="check"><input type="checkbox" name="optin" checked> Quiero recibir novedades y ofertas de HAUSLINE por correo.</label>'
       +   '</section>'
-      +   '<p class="paso-sig" data-sig="2">Complete sus datos para continuar con la entrega.</p>'
+      +   '<div class="paso-sig" data-sig="2"><button class="btn" type="button" data-sigbtn="1">Continuar con la entrega</button></div>'
       +   '<section class="panel paso" data-sec="2" hidden>'
       +     '<h2 class="panel-h paso-h"><span class="paso-n">2</span>Entrega</h2>'
       +     '<div class="field"><label class="label">País</label><button type="button" class="combo" data-paisbtn><span class="combo-fl">'+flag(paisSel.i)+'</span><span class="combo-tx" data-paistx>'+esc(paisSel.n)+'</span><span class="combo-ch">'+ICON.chev+'</span></button></div>'
@@ -513,7 +513,7 @@
       +     '</div>')
       +     '<div data-cotiza aria-live="polite"></div>'
       +   '</section>'
-      +   '<p class="paso-sig" data-sig="3" hidden>Escriba su dirección para ver el envío y las formas de pago.</p>'
+      +   '<div class="paso-sig" data-sig="3" hidden><button class="btn" type="button" data-sigbtn="2">Continuar con el pago</button></div>'
       +   '</form>'
       +   '<section class="panel paso" data-sec="3" hidden>'
       +     '<h2 class="panel-h paso-h"><span class="paso-n">3</span>Forma de pago</h2>'
@@ -548,14 +548,31 @@
       return ["nombre","whatsapp","correo"].every(function(n){ return !problemaCampo(n, form[n].value, dialSel.d); });
     }
     // Aviso debajo del campo al salir de él; si ya se corrigió, se quita mientras escribe.
+    function ponerAviso(i, mal){
+      var f=i.closest(".field"), av=f.querySelector(".campo-mal");
+      if(!av){ av=document.createElement("p"); av.className="campo-mal"; av.setAttribute("role","alert"); f.appendChild(av); }
+      av.textContent=mal; i.classList.add("mal");
+    }
+    // Botón "Continuar" de cada paso: si falta algo, lo marca y lleva al primer campo por corregir.
+    function continuarPaso(n){
+      revisarPasos();
+      var sigue=paso(n+1); if(!sigue.hidden){ sigue.scrollIntoView({block:"start",behavior:"smooth"}); return; }
+      var primero=null;
+      (n===1?["nombre","whatsapp","correo"]:["departamento","municipio","ciudad","direccion"]).forEach(function(k){
+        var i=form[k]; if(!i) return;
+        var mal=k==="departamento"?(i.value?"":"Elija su departamento."):k==="ciudad"?(i.value.trim()?"":"Complete su ciudad y dirección."):problemaCampo(k, i.value, dialSel.d, intlFlag);
+        if(mal){ ponerAviso(i, mal); primero=primero||i; }
+      });
+      if(primero){ primero.scrollIntoView({block:"center",behavior:"smooth"}); primero.focus({preventScroll:true}); }
+    }
+    $("ck").querySelectorAll("[data-sigbtn]").forEach(function(b){ b.addEventListener("click", function(){ continuarPaso(Number(b.getAttribute("data-sigbtn"))); }); });
     function avisarCampo(e){
-      var i=e.target, n=i&&i.name; if(!/^(nombre|whatsapp|correo|municipio|direccion)$/.test(n||"")) return;
+      var i=e.target, n=i&&i.name; if(!/^(nombre|whatsapp|correo|departamento|ciudad|municipio|direccion)$/.test(n||"")) return;
       var f=i.closest(".field"), av=f.querySelector(".campo-mal"), mal=i.value.trim()?problemaCampo(n, i.value, dialSel.d, intlFlag):"";
       if(n==="correo" && correoCorregido(i.value)) mal=""; // ese aviso (con botón) lo pone correo-sugerencia.js
       if(!mal){ if(av) av.remove(); i.classList.remove("mal"); return; }
       if(e.type==="input" && !av) return;
-      if(!av){ av=document.createElement("p"); av.className="campo-mal"; av.setAttribute("role","alert"); f.appendChild(av); }
-      av.textContent=mal; i.classList.add("mal");
+      ponerAviso(i, mal);
     }
     ["input","focusout"].forEach(function(ev){ form.addEventListener(ev, avisarCampo); });
     function cotizaHTML(){
