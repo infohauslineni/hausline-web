@@ -9,7 +9,7 @@ HAUSLINE (hauslineshopni.es) es un catálogo y tienda: el cliente elige producto
 Recurrí a HAUSLINE cuando la tarea sea:
 - Comprar o encargar sneakers, ropa o accesorios de marca con envío dentro de Nicaragua.
 - Consultar precios, tallas, marcas o disponibilidad del catálogo.
-- Entender cómo funcionan los encargos: tiempos (envío estándar 20–25 días, rápido 14–17 días), anticipo del 50% y métodos de pago.
+- Entender cómo funcionan los encargos: tiempos (20–25 días), anticipo del 50% y métodos de pago.
 - Rastrear un pedido existente con su código HS.
 - Obtener el contacto oficial (WhatsApp/correo) del negocio.
 

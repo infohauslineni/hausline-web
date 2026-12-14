@@ -61,20 +61,23 @@ function ahorroTransferenciaPct(usd){
 }
 
 // ---------- ENVÍO (pedidos por encargo) ----------
-// El cliente elige cómo quiere que llegue su pedido por encargo:
-//   • Estándar → el tiempo normal, sin costo extra.
-//   • Rápido   → llega antes por un cargo adicional (se cobra por producto).
-// Aplica a TODOS los productos por encargo (los de ahora y los futuros).
-// Para cambiar los días o el cargo, edita solo estos números.
+// Hay UN SOLO envío para todos los productos por encargo (antes había estándar y rápido).
 // "preparacion" = días aprox. que tarda el proveedor en preparar el pedido; el resto del
 // rango es tiempo de tránsito, que empieza a contar cuando el pedido sale en camino.
-// La preparación NO se puede acelerar: es la misma en estándar y en rápido (4 a 5 días, o la
-// del producto). El envío rápido solo acorta el TRÁNSITO.
 const HAUSLINE_ENVIO = {
-  estandar: { id:"estandar", etiqueta:"Envío estándar", dias:"20 a 25 días", diasMin:20, diasMax:25, preparacion:"4 a 5 días", prepMin:4, prepMax:5, recargo:0 },
-  rapido:   { id:"rapido",   etiqueta:"Envío rápido",   dias:"15 a 20 días", diasMin:15, diasMax:20, preparacion:"4 a 5 días", prepMin:4, prepMax:5, recargo:15 }
+  estandar: { id:"estandar", etiqueta:"Envío", dias:"20 a 25 días", diasMin:20, diasMax:25, preparacion:"4 a 5 días", prepMin:4, prepMax:5, recargo:0 }
 };
 const HAUSLINE_ENVIO_DEFECTO = "estandar";
+
+// ---------- ENVÍO INCLUIDO EN EL PRECIO ----------
+// El precio de cada producto ya trae `costo` (US$) para cubrir el envío por Cargotrans hasta la
+// casa del cliente en Nicaragua. El checkout muestra ese costo y que ya está incluido: no se cobra
+// aparte. `desde` = los pedidos creados antes de esa fecha pagan el envío como antes.
+const HAUSLINE_ENVIO_INCLUIDO = { activo:false, costo:15, empresa:"Cargotrans", desde:"2026-12-13T00:00:00-06:00" };
+
+// Logos de las tarjetas aceptadas (botón de la ficha y checkout).
+const LOGOS_TARJETA = '<span class="logos-tj"><span class="logo-tj" role="img" aria-label="Visa"><svg viewBox="0 7.6 24 8.8" width="32" height="12" style="fill:#1434CB;stroke:none;width:32px;height:12px" aria-hidden="true"><path d="M9.112 8.262L5.97 15.758H3.92L2.374 9.775c-.094-.368-.175-.503-.461-.658C1.447 8.864.677 8.627 0 8.479l.046-.217h3.3a.904.904 0 01.894.764l.817 4.338 2.018-5.102zm8.033 5.049c.008-1.979-2.736-2.088-2.717-2.972.006-.269.262-.555.822-.628a3.66 3.66 0 011.913.336l.34-1.59a5.207 5.207 0 00-1.814-.333c-1.917 0-3.266 1.02-3.278 2.479-.012 1.079.963 1.68 1.698 2.04.756.367 1.01.603 1.006.931-.005.504-.602.725-1.16.734-.975.015-1.54-.263-1.992-.473l-.351 1.642c.453.208 1.289.39 2.156.398 2.037 0 3.37-1.006 3.377-2.564m5.061 2.447H24l-1.565-7.496h-1.656a.883.883 0 00-.826.55l-2.909 6.946h2.036l.405-1.12h2.488zm-2.163-2.656l1.02-2.815.588 2.815zm-8.16-4.84l-1.603 7.496H8.34l1.605-7.496z"/></svg></span>'
+  + '<span class="logo-tj" role="img" aria-label="Mastercard"><svg viewBox="4 2 30 20" style="stroke:none;width:27px;height:18px" aria-hidden="true"><circle cx="14" cy="12" r="9" fill="#EB001B"/><circle cx="24" cy="12" r="9" fill="#F79E1B"/><path fill="#FF5F00" d="M19 4.517A9 9 0 0 1 19 19.483 9 9 0 0 1 19 4.517z"/></svg></span></span>';
 
 // Aclaración de tiempos que acompaña la entrega estimada (producto, checkout, Mi cuenta).
 // Las fechas NUNCA son exactas: las paqueterías a veces retrasan los envíos.
@@ -101,7 +104,7 @@ function demoraDe(producto){
 // ---------- PREPARACIÓN POR PRODUCTO ----------
 // Hay productos que el proveedor prepara más rápido (o más lento) que el tiempo general.
 // En el panel (admin.html) → "Preparación aprox." = datos.prepMin / prepMax, en días del
-// días. Sin dato, el producto usa el general (4 a 5 días). Es la misma con envío rápido
+// días. Sin dato, el producto usa el general (4 a 5 días). Es la misma siempre
 // (la preparación no se acelera). La diferencia contra el general corre la entrega
 // estimada: 2 a 3 días de preparación → 18 a 23 días en estándar.
 // PREPARACIÓN REAL: el panel (Reportes → Tiempos reales → "Usar en la tienda") guarda cuánto tarda

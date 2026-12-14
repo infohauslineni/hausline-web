@@ -13,7 +13,18 @@
   var SB_KEY  = (typeof SUPABASE_ANON_KEY !== "undefined") ? SUPABASE_ANON_KEY : "";
   var CUENTAS = (typeof HAUSLINE_CUENTAS !== "undefined") ? HAUSLINE_CUENTAS : [];
   var RATE    = (typeof HAUSLINE_EXCHANGE_RATE !== "undefined") ? Number(HAUSLINE_EXCHANGE_RATE) : 37;
-  var ENVCFG  = (typeof HAUSLINE_ENVIO !== "undefined") ? HAUSLINE_ENVIO : { estandar:{dias:"20 a 25 días",recargo:0}, rapido:{dias:"15 a 20 días",recargo:15} };
+  var ENVCFG  = { estandar:(typeof HAUSLINE_ENVIO !== "undefined" && HAUSLINE_ENVIO.estandar) || {dias:"20 a 25 días",recargo:0}, rapido:{recargo:0} };
+  // Envío incluido en el precio (config.js): costo por producto, Cargotrans hasta la casa.
+  var ENVINC  = (typeof HAUSLINE_ENVIO_INCLUIDO !== "undefined" && HAUSLINE_ENVIO_INCLUIDO.activo) ? HAUSLINE_ENVIO_INCLUIDO : null;
+  var LOGOS   = (typeof LOGOS_TARJETA !== "undefined") ? LOGOS_TARJETA : "";
+  // Pedido en curso. Los que traían "envío rápido" (ya no existe) pasan al envío único.
+  function leerPend(){
+    var p=null; try{ p=JSON.parse(sessionStorage.getItem("hausline_encargo")||"null"); }catch(e){ p=null; }
+    if(p && p.opts) p.opts.envio="estandar";
+    if(p && p.items) p.items.forEach(function(it){ it.envio="estandar"; });
+    if(p && p.contacto) p.contacto.envio="estandar";
+    return p;
+  }
   var WA      = (typeof WHATSAPP_NUMERO !== "undefined" && WHATSAPP_NUMERO) || (typeof WHATSAPP !== "undefined" && WHATSAPP) || "50578995116";
   // Demora extendida (config.js): el mayor retraso entre los productos del pedido en curso.
   function demoraPend(pend){
@@ -194,7 +205,7 @@
     return '<div class="panel rv"><h1 class="panel-h">Pago con tarjeta</h1>'
       + '<p class="panel-sub">Le enviamos un <b>link de pago seguro</b> por WhatsApp para pagar con su tarjeta de crédito o débito.</p>'
       + '<div class="kv"><span class="kv-k">Monto a pagar</span><span class="kv-v mono">'+usd(monto)+' · '+nio(cordobas(monto))+'</span></div>'
-      + '<div class="kv"><span class="kv-k">Tarjetas</span><span class="kv-v">'+esc(marcas)+' · crédito o débito</span></div>'
+      + '<div class="kv"><span class="kv-k">Tarjetas</span><span class="kv-v">'+(LOGOS||esc(marcas))+'</span></div>'
       + '<div class="note" style="margin-top:12px">No aceptamos <b>'+esc(no)+'</b>.</div></div>';
   }
   function errorTarjeta(e){
@@ -229,7 +240,9 @@
     var rows = '<div class="sum-row"><span>Subtotal</span><span class="v">'+usd(o.subtotal)+'</span></div>';
     if(o.descTransfer>0.004) rows += '<div class="sum-row"><span>Descuento</span><span class="v" style="color:var(--ok)">− '+usd(o.descTransfer)+'</span></div>';
     if(o.descuento>0) rows += '<div class="sum-row"><span>Descuento'+(o.cuponCodigo?" ("+esc(o.cuponCodigo)+")":"")+'</span><span class="v" style="color:var(--ok)">− '+usd(o.descuento)+'</span></div>';
-    rows += '<div class="sum-row"><span>Envío</span><span class="v">'+(o.envioIntl?'A cotizar':'Coordinado')+'</span></div>';
+    var uds = o.items.reduce(function(s,it){ return s + (Number(it.cantidad)||1); }, 0);
+    rows += '<div class="sum-row"><span>Envío'+(ENVINC&&!o.envioIntl&&!o.sinEnvioInc?' por '+esc(ENVINC.empresa):'')+'</span><span class="v">'
+      + (o.envioIntl ? 'A cotizar' : o.faltaDir ? '<em class="sum-falta">Según su dirección</em>' : (ENVINC&&!o.sinEnvioInc) ? usd(ENVINC.costo*uds)+' <em class="sum-inc">Incluido</em>' : 'Coordinado')+'</span></div>';
     var grand = '<div class="sum-grand"><span class="lb">'+(o.parcial?"Anticipo hoy":"Total a pagar")+'</span><span class="amt"><b>'+usd(o.ahora)+'</b><small>≈ '+nio(cordobas(o.ahora))+'</small></span></div>';
     var pill = o.parcial ? '<div style="text-align:right"><span class="sum-pill">'+(o.fijo?'Apartado':'Abono 50%')+' · total '+usd(o.total)+'</span></div>' : '';
     var code = o.codigo ? '<div class="sum-code"><span>Código de pedido</span><b>'+esc(o.codigo)+'</b></div>' : '';
@@ -349,7 +362,7 @@
   function ubicNI(){ return '<div class="field"><label class="label">Departamento / ciudad *</label><select class="select" name="departamento" required><option value="">Seleccione su departamento</option>'+DEPTOS.map(function(d){return '<option>'+esc(d)+'</option>';}).join("")+'</select></div>'
     +'<div class="field"><label class="label">Dirección de entrega *</label><input class="input" name="direccion" autocomplete="street-address" placeholder="Barrio, calle, número de casa" required></div>'
     +'<div class="field"><label class="label">Punto de referencia</label><input class="input" name="ref" placeholder="Ej. Frente al parque, portón negro (opcional)"></div>'
-    +'<p style="margin:10px 0 4px;font-size:12px;line-height:1.45;color:#8a8378">📦 Cuando su pedido esté listo le confirmamos esta dirección y el costo del envío.</p>'; }
+; }
   function ubicIntl(){ return '<div class="row"><div class="field"><label class="label">Ciudad *</label><input class="input" name="ciudad" autocomplete="address-level2" placeholder="Ej. Miami" required></div><div class="field"><label class="label">Estado / Provincia</label><input class="input" name="estado" autocomplete="address-level1" placeholder="Opcional"></div></div>'
     +'<div class="field"><label class="label">Dirección completa *</label><input class="input" name="direccion" autocomplete="street-address" placeholder="Calle, número, apto." required></div>'
     +'<div class="row"><div class="field"><label class="label">Código postal</label><input class="input" name="cp" autocomplete="postal-code" placeholder="Opcional"></div><div class="field"><label class="label">Referencia</label><input class="input" name="ref" placeholder="Opcional"></div></div>'
@@ -372,7 +385,7 @@
 
   function renderInfo(){
     progreso(1);
-    var pend; try{ pend=JSON.parse(sessionStorage.getItem("hausline_encargo")||"null"); }catch(e){ pend=null; }
+    var pend=leerPend();
     if(!pend){ estado("No hay un pedido en curso","Elija un producto en la tienda y toque “Encargar” para empezar su compra."); return; }
     var esCarrito=pend.tipo==="carrito";
     var pago="total", cupon=null;
@@ -391,6 +404,16 @@
     var envioFlag=esCarrito?(pend.items.some(function(it){return it.envio==="rapido" && !esFijo(it);})?"rapido":"estandar"):(pend.opts.envio==="rapido" && !esFijo(pend.producto)?"rapido":"estandar");
     var intlFlag=false;
     var paisSel=PAISES_DATA[0], dialSel=PAISES_DATA[0], telManual=false; // Nicaragua por defecto
+    // Forma de pago: elegida en el producto o al volver del paso 2; si viene del carrito, la elige aquí.
+    var elegido=!TARJ || !!pend.metodo || !!pend.contacto;
+    var prev=pend.contacto||null, dirOk=false;
+    if(prev){
+      paisSel=paisPorNombre(prev.pais); intlFlag=paisSel.n!=="Nicaragua"; telManual=true;
+      var dd=(String(prev.whatsapp||"").match(/^\+(\d+) /)||[])[1];
+      dialSel=(dd===paisSel.d?paisSel:PAISES_DATA.find(function(p){ return p.d===dd; }))||paisSel;
+      if(prev.cupon) cupon=prev.cupon;
+      if(prev.pago==="50" && metodo!=="tarjeta" && !inmediataPend(pend)) pago="50";
+    }
 
     function recargoDe(envio,c,fijo){ return envio==="rapido" && !fijo?(Number(ENVCFG.rapido.recargo)||0)*c:0; }
     function descCupon(base){ if(!cupon) return 0; var d=cupon.tipo==="porcentaje"?base*cupon.valor/100:Math.min(cupon.valor,base); return Math.round(d*100)/100; }
@@ -416,24 +439,27 @@
       return '<div class="tiles" data-pago><button type="button" class="tile'+(pago==="total"?" sel":"")+'" data-p="total"><b>Pagar todo</b><small>El total completo</small></button><button type="button" class="tile'+(pago==="50"?" sel":"")+'" data-p="50"><b>Abono 50%</b><small>La mitad ahora</small></button></div>';
     }
     function metodoTilesHTML(){
-      var tr=totalCon("transferencia"), ta=totalCon("tarjeta"), pct=ta>0 ? Math.round((ta-tr)/ta*100) : 0;
+      var tr=totalCon("transferencia"), ta=totalCon("tarjeta"), pct=(TARJ && Number(TARJ.comision)) || 0; // el descuento por transferir, sin mezclar el abono del 50 %
       function card(m, titulo, sub, monto, extra){
-        return '<button type="button" class="pm'+(metodo===m?" sel":"")+'" data-m="'+m+'" aria-pressed="'+(metodo===m)+'"><span class="pm-radio"></span>'
-          + '<span class="pm-txt"><b>'+titulo+'</b><small>'+sub+'</small></span>'
+        var on=elegido && metodo===m;
+        return '<button type="button" class="pm'+(on?" sel":"")+'" data-m="'+m+'" aria-pressed="'+on+'"><span class="pm-radio"></span>'
+          + '<span class="pm-txt"><b>'+titulo+'</b><small>'+sub+'</small>'+(m==="tarjeta"?LOGOS:'')+'</span>'
           + '<span class="pm-precio"><b>'+usd(monto)+'</b>'+(extra||'')+'</span></button>';
       }
       return '<div class="pm-grid" data-metodo>'
         + card("transferencia", "Transferencia bancaria", "Le damos las cuentas en el siguiente paso", tr, pct>0 ? '<em class="pm-off">'+pct+'% OFF</em>' : '')
-        + card("tarjeta", "Tarjeta de crédito o débito", esc(TARJ.marcas)+' · link de pago por WhatsApp', ta, '')
+        + card("tarjeta", "Tarjeta de crédito o débito", 'Le enviamos un link de pago seguro por WhatsApp', ta, '')
         + '</div>'
-        + (metodo==="tarjeta" ? '<p class="pm-nota">No aceptamos '+esc(TARJ.noAcepta)+'.</p>' : '');
+        + (elegido && metodo==="tarjeta" ? '<p class="pm-nota">No aceptamos '+esc(TARJ.noAcepta)+'.</p>' : '');
     }
     function sumOpts(){ var t=calc();
       // Transferencia: se muestra el precio de lista y el descuento aparte (no un precio "más bajo" a secas).
       var lista=null; if(TARJ && metodo==="transferencia"){ var antes=metodo; metodo="tarjeta"; lista=calc(); metodo=antes; }
-      return { items:lista?lista.items:t.items, subtotal:lista?lista.subtotal:t.subtotal, descTransfer:lista?Math.round((lista.subtotal-t.subtotal)*100)/100:0, descuento:t.descuento, cuponCodigo:t.descLabel, total:t.total, ahora:t.ahora, parcial:pago==="50", fijo:conAnticipoFijo(t.items), envioDias:diasEnvio(envioFlag,pend), envioFlag:envioFlag, prep:prepPend(pend), demora:demoraPend(pend), envioIntl:intlFlag };
+      return { items:lista?lista.items:t.items, subtotal:lista?lista.subtotal:t.subtotal, descTransfer:lista?Math.round((lista.subtotal-t.subtotal)*100)/100:0, descuento:t.descuento, cuponCodigo:t.descLabel, total:t.total, ahora:t.ahora, parcial:pago==="50", fijo:conAnticipoFijo(t.items), envioDias:diasEnvio(envioFlag,pend), envioFlag:envioFlag, prep:prepPend(pend), demora:demoraPend(pend), envioIntl:intlFlag, faltaDir:!dirOk };
     }
-    function pintarResumen(){ var s=$("resumen"); if(s) s.innerHTML=resumenHTML(sumOpts()); }
+    function pintarResumen(){ var s=$("resumen"), m=usd(calc().ahora); if(s) s.innerHTML=resumenHTML(sumOpts());
+      var t=$("ck").querySelector("[data-sumtot]"); if(t) t.textContent=m;
+      var c=$("ck").querySelector("[data-continuar]"); if(c) c.textContent="Continuar con el pago · "+m; }
 
     // Meta Pixel: entró al paso 1 del checkout (empezó a comprar).
     if(typeof fbq==="function"){
@@ -453,38 +479,80 @@
     $("ck").innerHTML = '<div class="grid">'
       + '<div class="col-main">'
       +   '<button class="back rv" data-volver>← Seguir comprando</button>'
-      +   '<div class="panel rv">'
-      +     '<h1 class="panel-h">Información de contacto y envío</h1>'
-      +     '<p class="panel-sub">Con estos datos coordinamos su pedido y le damos el seguimiento.</p>'
-      +     '<form class="ck-form" novalidate>'
-      +       '<div class="field"><label class="label">Nombre completo *</label><input class="input" name="nombre" autocomplete="name" placeholder="Ej. María Gómez" required></div>'
-      +       '<div class="field"><label class="label">País *</label><button type="button" class="combo" data-paisbtn><span class="combo-fl">'+flag(paisSel.i)+'</span><span class="combo-tx" data-paistx>'+esc(paisSel.n)+'</span><span class="combo-ch">'+ICON.chev+'</span></button></div>'
-      +       '<div class="field"><label class="label">WhatsApp *</label><div class="tel"><button type="button" class="tel-code" data-dialbtn><span>'+flag(dialSel.i)+'</span><b data-dialtx>+'+dialSel.d+'</b>'+ICON.chev+'</button><input class="input tel-num" name="whatsapp" inputmode="tel" autocomplete="tel" placeholder="8890 1122" required></div></div>'
-      +       '<div class="field"><label class="label">Correo electrónico *</label><input class="input" name="correo" type="email" inputmode="email" autocomplete="email" placeholder="tucorreo@correo.com" required><p style="margin:6px 0 0;font-size:11.5px;color:#8a8378">Le mandamos aquí la confirmación y el seguimiento. Si no termina su pedido, le recordamos su carrito una sola vez.</p></div>'
-      +       '<div data-ubic>'+ubicNI()+'</div>'
-      +       (esCarrito?"":'<div class="row">'
-      +         (pend.opts.talla?'<div class="field"><label class="label">Talla / detalle</label><input class="input" name="talla" placeholder="Talla o N/A" value="'+esc(pend.opts.talla)+'"></div>':"")
-      +         '<div class="field" style="max-width:120px"><label class="label">Cantidad</label><input class="input" name="cantidad" type="number" min="1" max="20" value="'+cant+'"></div>'
-      +       '</div>')
-      +       '<label class="check"><input type="checkbox" name="optin" checked> Quiero recibir novedades y ofertas de HAUSLINE por correo.</label>'
-      +     '</form>'
-      +   '</div>'
-      +   '<div class="panel rv">'
-      +     '<h2 class="panel-h">Forma de pago</h2>'
-      +     (TARJ ? '<p class="label" style="margin:2px 0 8px">¿Cómo va a pagar?</p><div data-metodos-box>'+metodoTilesHTML()+'</div><p class="label" style="margin:16px 0 8px">¿Cuánto paga ahora?</p>'
-              : '<p class="panel-sub">Pago por transferencia. En el siguiente paso ve las cuentas.</p>')
-      +     '<div data-pago-box>'+pagoTilesHTML()+'</div>'
-      +     ''
-      +     '<div class="field"><label class="label">¿Tiene un código de descuento?</label><div data-cupon>'+cuponHTML()+'</div></div>'
-      +   '</div>'
-      +   '<div class="err" data-err hidden></div>'
-      +   '<button class="btn" style="margin-top:16px" data-continuar type="button">Continuar con el pago →</button>'
-      +   '<p class="foot">No se cobra nada en línea. Si no coordina el pago en 24 h, el pedido se cancela solo.</p>'
+      +   '<form class="ck-form" novalidate>'
+      +   '<section class="panel paso rv" data-sec="1">'
+      +     '<h1 class="panel-h paso-h"><span class="paso-n">1</span>Sus datos</h1>'
+      +     '<div class="field"><label class="label">Nombre completo</label><input class="input" name="nombre" autocomplete="name" placeholder="Ej. María Gómez" required></div>'
+      +     '<div class="field"><label class="label">WhatsApp</label><div class="tel"><button type="button" class="tel-code" data-dialbtn><span>'+flag(dialSel.i)+'</span><b data-dialtx>+'+dialSel.d+'</b>'+ICON.chev+'</button><input class="input tel-num" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="8890 1122" required></div></div>'
+      +     '<div class="field"><label class="label">Correo electrónico</label><input class="input" name="correo" type="email" inputmode="email" autocomplete="email" placeholder="sucorreo@correo.com" required><p class="ayuda">Aquí le llega la confirmación y el seguimiento. Si no termina su pedido, le recordamos su carrito una sola vez.</p></div>'
+      +     '<label class="check"><input type="checkbox" name="optin" checked> Quiero recibir novedades y ofertas de HAUSLINE por correo.</label>'
+      +   '</section>'
+      +   '<p class="paso-sig" data-sig="2">Complete sus datos para continuar con la entrega.</p>'
+      +   '<section class="panel paso" data-sec="2" hidden>'
+      +     '<h2 class="panel-h paso-h"><span class="paso-n">2</span>Entrega</h2>'
+      +     '<div class="field"><label class="label">País</label><button type="button" class="combo" data-paisbtn><span class="combo-fl">'+flag(paisSel.i)+'</span><span class="combo-tx" data-paistx>'+esc(paisSel.n)+'</span><span class="combo-ch">'+ICON.chev+'</span></button></div>'
+      +     '<div data-ubic>'+(intlFlag?ubicIntl():ubicNI())+'</div>'
+      +     (esCarrito?"":'<div class="row">'
+      +       (pend.opts.talla?'<div class="field"><label class="label">Talla / detalle</label><input class="input" name="talla" placeholder="Talla o N/A" value="'+esc(pend.opts.talla)+'"></div>':"")
+      +       '<div class="field" style="max-width:120px"><label class="label">Cantidad</label><input class="input" name="cantidad" type="number" min="1" max="20" value="'+cant+'"></div>'
+      +     '</div>')
+      +     '<div data-cotiza aria-live="polite"></div>'
+      +   '</section>'
+      +   '<p class="paso-sig" data-sig="3" hidden>Escriba su dirección para ver el envío y las formas de pago.</p>'
+      +   '</form>'
+      +   '<section class="panel paso" data-sec="3" hidden>'
+      +     '<h2 class="panel-h paso-h"><span class="paso-n">3</span>Forma de pago</h2>'
+      +     (TARJ ? '<div data-metodos-box>'+metodoTilesHTML()+'</div>' : '<p class="panel-sub">Pago por transferencia. En el siguiente paso ve las cuentas.</p>')
+      +     '<div data-tras-metodo'+(elegido?'':' hidden')+'>'
+      +       '<p class="label" style="margin:18px 0 8px">¿Cuánto paga ahora?</p>'
+      +       '<div data-pago-box>'+pagoTilesHTML()+'</div>'
+      +       '<div class="field"><label class="label">Código de descuento</label><div data-cupon>'+cuponHTML()+'</div></div>'
+      +       '<div class="err" data-err hidden></div>'
+      +       '<button class="btn" style="margin-top:18px" data-continuar type="button">Continuar con el pago · '+usd(calc().ahora)+'</button>'
+      +       '<p class="foot">No se cobra nada en línea. Si no coordina el pago en 24 h, el pedido se cancela solo.</p>'
+      +     '</div>'
+      +   '</section>'
       + '</div>'
-      + '<aside class="col-side"><div id="resumen">'+resumenHTML(sumOpts())+'</div></aside>'
+      + '<aside class="col-side plegable"><button type="button" class="sum-tg" data-sumtg aria-expanded="false" aria-controls="resumen"><span>Ver su pedido</span>'+ICON.chev+'<b data-sumtot>'+usd(calc().ahora)+'</b></button><div id="resumen">'+resumenHTML(sumOpts())+'</div></aside>'
       + '</div>';
 
     var form=$("ck").querySelector(".ck-form");
+    form.addEventListener("submit", function(e){ e.preventDefault(); });
+    // Al volver del paso de pago, sus datos siguen escritos.
+    if(prev){
+      form.nombre.value=prev.nombre||""; form.correo.value=prev.correo||""; form.whatsapp.value=String(prev.whatsapp||"").replace(/^\+\d+ /,"");
+      if(form.optin) form.optin.checked=prev.optin!==false;
+      var pd=String(prev.direccion||"").split(" · Ref: ");
+      if(form.direccion) form.direccion.value=pd[0]; if(form.ref && pd[1]) form.ref.value=pd[1];
+      if(intlFlag){ if(form.ciudad) form.ciudad.value=String(prev.ciudad||"").replace(", "+paisSel.n,""); } else if(form.departamento) form.departamento.value=prev.ciudad||"";
+    }
+    // LOS PASOS APARECEN conforme el cliente completa el anterior. Una vez que un paso aparece,
+    // se queda (si borra algo, solo pierde la marca de completo y se valida al continuar).
+    function datosOk(){
+      var n=String(form.whatsapp.value||"").replace(/\D/g,"").length;
+      return form.nombre.value.trim().length>=2 && n>=(dialSel.d==="505"?8:7) && n<=15 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.correo.value.trim());
+    }
+    function cotizaHTML(){
+      if(!dirOk || intlFlag) return "";
+      var dep=form.departamento.value, uds=calc().items.reduce(function(s,i){ return s+(Number(i.cantidad)||1); },0);
+      return ENVINC
+        ? '<div class="cotiza"><span class="cotiza-ic">'+ICON.truck+'</span><span class="cotiza-tx"><b>'+esc(ENVINC.empresa)+' a '+esc(dep)+'</b><small>Se lo llevan hasta su casa</small></span><span class="cotiza-p"><b>'+usd(ENVINC.costo*uds)+'</b><em>Incluido en el precio</em></span></div>'
+        : '<div class="cotiza"><span class="cotiza-ic">'+ICON.truck+'</span><span class="cotiza-tx"><b>Envío a '+esc(dep)+'</b><small>Le confirmamos el costo cuando su pedido esté listo</small></span></div>';
+    }
+    function paso(n){ return $("ck").querySelector('[data-sec="'+n+'"]'); }
+    function sig(n, ver){ var e=$("ck").querySelector('[data-sig="'+n+'"]'); if(e) e.hidden=!ver; }
+    function revisarPasos(){
+      var ok1=datosOk(), antes=dirOk; dirOk=leerUbic(form, paisSel).ok;
+      paso(1).classList.toggle("listo", ok1);
+      if(ok1 && paso(2).hidden){ paso(2).hidden=false; sig(2,false); sig(3,true); }
+      paso(2).classList.toggle("listo", dirOk);
+      if(ok1 && dirOk && paso(3).hidden){ paso(3).hidden=false; sig(3,false); }
+      paso(3).classList.toggle("listo", elegido);
+      var tras=$("ck").querySelector("[data-tras-metodo]"); if(tras) tras.hidden=!elegido;
+      var c=$("ck").querySelector("[data-cotiza]"), h=cotizaHTML(); if(c && c.getAttribute("data-h")!==h){ c.innerHTML=h; c.setAttribute("data-h",h); }
+      if(antes!==dirOk) pintarResumen();
+    }
+    ["input","change","focusout"].forEach(function(ev){ form.addEventListener(ev, revisarPasos); });
     // CARRITO ABANDONADO: al escribir un correo válido se guarda el carrito (RPC
     // guardar_carrito_abandonado). Si en 2 h no termina el pedido, le llega UN correo con sus
     // productos (api/_automatico.js). Si lo termina, no se le escribe. Best-effort: nunca molesta.
@@ -504,16 +572,18 @@
     })();
     var revs=$("ck").querySelectorAll(".rv"); for(var i=0;i<revs.length;i++) revs[i].style.animationDelay=Math.min(i*50,300)+"ms";
     $("ck").querySelector("[data-volver]").addEventListener("click", function(){ location.href="/"; });
+    $("ck").querySelector("[data-sumtg]").addEventListener("click", function(){ var ab=this.parentNode.classList.toggle("abierto"); this.setAttribute("aria-expanded", ab?"true":"false"); this.firstChild.textContent=ab?"Ocultar su pedido":"Ver su pedido"; });
     function actualizarDial(){ var d=$("ck").querySelector("[data-dialbtn]"); if(!d) return; d.querySelector("span").textContent=flag(dialSel.i); d.querySelector("[data-dialtx]").textContent="+"+dialSel.d; }
     $("ck").querySelector("[data-paisbtn]").addEventListener("click", function(){ abrirPaisPicker(function(p){
       paisSel=p; intlFlag=p.n!=="Nicaragua";
       var b=$("ck").querySelector("[data-paisbtn]"); b.querySelector(".combo-fl").textContent=flag(p.i); b.querySelector("[data-paistx]").textContent=p.n;
       form.querySelector("[data-ubic]").innerHTML=intlFlag?ubicIntl():ubicNI();
-      if(!telManual){ dialSel=p; actualizarDial(); }
-      pintarResumen();
+      // El teléfono ya se escribió en el paso 1: no se le cambia el prefijo por elegir otro país.
+      if(!telManual && !form.whatsapp.value.trim()){ dialSel=p; actualizarDial(); }
+      revisarPasos(); pintarResumen();
     }); });
-    $("ck").querySelector("[data-dialbtn]").addEventListener("click", function(){ abrirPaisPicker(function(p){ dialSel=p; telManual=true; actualizarDial(); }); });
-    if(form.cantidad) form.cantidad.addEventListener("input", function(){ cant=Math.min(20,Math.max(1,parseInt(form.cantidad.value,10)||1)); pintarResumen(); });
+    $("ck").querySelector("[data-dialbtn]").addEventListener("click", function(){ abrirPaisPicker(function(p){ dialSel=p; telManual=true; actualizarDial(); revisarPasos(); }); });
+    if(form.cantidad) form.cantidad.addEventListener("input", function(){ cant=Math.min(20,Math.max(1,parseInt(form.cantidad.value,10)||1)); refrescarMetodo(); });
     // Al cambiar el método (o el pago), se repintan los montos de los botones y el resumen.
     function wirePago(){ $("ck").querySelectorAll("[data-pago] .tile").forEach(function(b){ b.addEventListener("click", function(){ pago=b.getAttribute("data-p"); $("ck").querySelectorAll("[data-pago] .tile").forEach(function(x){x.classList.remove("sel");}); b.classList.add("sel"); refrescarMetodo(); }); }); }
     function refrescarMetodo(){
@@ -523,10 +593,11 @@
       var ap=$("ck").querySelector("[data-apartar]"); if(ap) ap.textContent=usd(calc().anticipo);
       pintarResumen();
     }
-    function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .pm").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); refrescarMetodo(); }); }); }
+    function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .pm").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); elegido=true; refrescarMetodo(); revisarPasos(); }); }); }
     wireMetodo();
     { var cm=$("ck").querySelector("[data-cambiar-metodo]"); if(cm) cm.addEventListener("click", function(){ var f=$("ck").querySelector("[data-metodo-fijo]"); if(f) f.hidden=true; var bx=$("ck").querySelector("[data-metodos-box]"); if(bx) bx.hidden=false; }); }
     wirePago();
+    revisarPasos(); if(prev) pintarResumen();
     function wireCupon(){
       var box=$("ck").querySelector("[data-cupon]"); if(!box) return;
       var ap=box.querySelector("[data-cupap]"); if(ap) ap.addEventListener("click", function(){ var i=box.querySelector("[data-cupc]"); aplicarCupon(i?i.value:""); });
@@ -649,7 +720,7 @@
   async function renderPagoPreorden(){
     progreso(2);
     await cargarPromos();
-    var pend; try{ pend=JSON.parse(sessionStorage.getItem("hausline_encargo")||"null"); }catch(e){ pend=null; }
+    var pend=leerPend();
     if(!pend || !pend.contacto){ estado("Empiece su pedido", "Elija un producto en la tienda y complete sus datos para pagar."); return; }
     var esCarrito=pend.tipo==="carrito"; var ct=pend.contacto; var pago = (ct.pago==="50" && ct.metodo!=="tarjeta")?"50":"total";
     var metodo = (TARJ && ct.metodo==="tarjeta") ? "tarjeta" : "transferencia";
@@ -812,7 +883,7 @@
     ultimoEstado=c.estado;
     var pagado=c.estado==="pagado", vencido=c.estado==="vencido";
     var sumItems=items.map(function(s){ return { nombre:s.producto, marca:s.marca, talla:s.talla, imagen:s.imagen, cantidad:s.cantidad, lineTotal:s.total }; });
-    var sumHTML=resumenHTML({ items:sumItems, subtotal:c.total, descuento:0, total:c.total, ahora:c.ahora, parcial:c.parcial, fijo:c.fijo, codigo:codigo });
+    var sumHTML=resumenHTML({ items:sumItems, subtotal:c.total, descuento:0, total:c.total, ahora:c.ahora, parcial:c.parcial, fijo:c.fijo, codigo:codigo, sinEnvioInc:!(ENVINC && c.vence && c.vence-86400000>=new Date(ENVINC.desde).getTime()) });
 
     if(pagado){
       $("ck").innerHTML='<div class="grid"><div class="col-main">'

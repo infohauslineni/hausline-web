@@ -5,7 +5,8 @@ const CARRITO_KEY = "hausline_carrito";
 const WHATSAPP_NUMERO = "50578995116";
 
 function leerCarrito(){
-  try{ return JSON.parse(localStorage.getItem(CARRITO_KEY)) || []; }
+  // Ya no hay "envío rápido": los carritos guardados con él pasan al envío único (sin recargo).
+  try{ return (JSON.parse(localStorage.getItem(CARRITO_KEY)) || []).map(i => { if(i && i.envio === "rapido") i.envio = "estandar"; return i; }); }
   catch(e){ return []; }
 }
 
@@ -83,6 +84,17 @@ function vaciarCarrito(){
   guardarCarrito([]);
 }
 
+// Pone los precios de HOY a lo que ya estaba en el carrito (lo llama catalogo-remoto.js).
+function actualizarPreciosCarrito(){
+  if(typeof buscarProducto !== "function" || typeof precioVigente !== "function") return;
+  const items = leerCarrito(); let cambio = false;
+  items.forEach(i => {
+    const p = buscarProducto(i.codigo), v = p ? Number(precioVigente(p, !!i.entregaInmediata)) : 0;
+    if(v > 0 && v !== Number(i.precioUnitario)){ i.precioUnitario = v; cambio = true; }
+  });
+  if(cambio) guardarCarrito(items);
+}
+
 // Cargo del envío rápido (solo aplica a pedidos por encargo, una vez por producto).
 function recargoEnvioItem(item){
   if(!item || item.entregaInmediata) return 0;
@@ -148,7 +160,7 @@ function mensajeCarritoWhatsApp(){
         const pr = (typeof buscarProducto === "function") ? buscarProducto(it.codigo) : null;
         const dem = (pr && typeof demoraDe === "function") ? demoraDe(pr) : null;
         const prep = (pr && typeof preparacionDe === "function") ? preparacionDe(pr) : null;
-        msg += `Tipo de envío: ${m.etiqueta} (${(dem || prep) ? diasConDemora(m, dem ? dem.extra : 0, prep) : m.dias})\n`;
+        msg += `Entrega estimada: ${(dem || prep) ? diasConDemora(m, dem ? dem.extra : 0, prep) : m.dias}\n`;
         if(dem) msg += `⏳ ${textoAvisoDemora(dem)}\n`;
         const rec = recargoEnvioItem(it);
         if(rec > 0) msg += `Cargo de envío rápido: ${precioUSD(rec)}\n`;

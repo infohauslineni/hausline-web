@@ -360,4 +360,6 @@ section[aria-labelledby="tit-populares"], #seccionTendencias{ display:none !impo
 .btn-tarjeta:hover{ background:var(--texto, #171310); color:#fff; }
 .btn-tarjeta svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; }
 .btn-tarjeta[hidden]{ display:none; }
+.logos-tj{ display:inline-flex; gap:6px; align-items:center; }
+.logo-tj{ display:inline-grid; place-items:center; width:42px; height:26px; background:#fff; border:1px solid #E7E3DC; border-radius:6px; }
 #carritoTotal .precio-transfer{ font-size:12px; font-weight:500; }

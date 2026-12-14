@@ -95,6 +95,7 @@ async function cargarProductosDelPanel(){
     agregados++;
   });
   if(!agregados) return;
+  try{ if(typeof actualizarPreciosCarrito === "function") actualizarPreciosCarrito(); }catch(e){}
 
   // Si el cliente ya tenía ABIERTO un producto que cambió en el panel (p. ej. entró directo por
   // /p/CODIGO/ y la página se abrió con el precio viejo de productos.js), se vuelve a pintar con
