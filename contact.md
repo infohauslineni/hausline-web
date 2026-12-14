@@ -11,7 +11,7 @@ Estamos para ayudarte con tus pedidos, dudas del catálogo, tallas, tiempos de e
 
 ## Cobertura y horarios
 
-Atendemos y enviamos a **toda Nicaragua**: delivery a domicilio en Managua y envío por bus o Cargotrans al resto del país. Respondemos los mensajes durante el día; si escribís fuera de horario, te contestamos apenas estemos disponibles.
+Atendemos y enviamos a **toda Nicaragua**: por Cargotrans, hasta su casa, con el envío incluido en el precio. Respondemos los mensajes durante el día; si escribís fuera de horario, te contestamos apenas estemos disponibles.
 
 ## Pagos
 

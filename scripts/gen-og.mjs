@@ -212,12 +212,12 @@ const paginaProducto = (producto) => {
         applicableCountry: 'NI',
         returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted',
       },
-      // Envío dentro de Nicaragua: el traslado internacional va incluido; la entrega local cuesta
-      // hasta US$ 8 (delivery en Managua; bus a departamentos es menos). Tiempos del envío estándar:
+      // Envío dentro de Nicaragua: incluido en el precio (Cargotrans hasta la casa del cliente).
+      // Tiempos:
       // 4-5 días de preparación + tránsito = 20 a 25 días (config.js HAUSLINE_ENVIO.estandar).
       shippingDetails: {
         '@type': 'OfferShippingDetails',
-        shippingRate: { '@type': 'MonetaryAmount', maxValue: '8.00', currency: 'USD' },
+        shippingRate: { '@type': 'MonetaryAmount', value: '0.00', currency: 'USD' },
         shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'NI' },
         deliveryTime: {
           '@type': 'ShippingDeliveryTime',

@@ -12,7 +12,7 @@ Publicamos un catálogo con precios en dólares y su equivalente en córdobas. V
 - Confirmás con un anticipo del 50% o el pago completo (transferencia LAFISE, córdobas o dólares).
 - Importamos tu producto y lo pasamos por control de calidad, con fotos antes de despacharlo.
 - Seguís cada etapa con tu código de pedido y recibís avisos por correo.
-- Coordinamos la entrega: delivery en Managua, o bus / Cargotrans al resto del país.
+- Coordinamos la entrega: envío por Cargotrans hasta su casa, incluido en el precio.
 
 ## Tiempos y cobertura
 

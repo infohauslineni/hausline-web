@@ -22,16 +22,24 @@
       .estrellas svg{width:15px;height:15px;}
       .estrellas .on{fill:#E0A82E;}
       .estrellas .off{fill:none;stroke:#C9C4BC;stroke-width:1.5;}
-      .resenas-btn{margin-left:auto;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border:1.5px solid #171310;border-radius:999px;font-size:13.5px;font-weight:600;color:#171310;text-decoration:none;}
-      .resenas-btn:hover{background:#171310;color:#fff;}
-      .resenas-vacio{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;font-size:13.5px;line-height:1.5;color:#6B655C;}
-      .resenas-vacio .estrellas svg{width:20px;height:20px;}
-      .resenas-vacio span:last-child{flex:1;min-width:200px;}
-      .resenas-otras{margin:0 0 11px;font-size:13.5px;font-weight:600;}
-      .resenas-barras{display:grid;gap:5px;max-width:340px;margin:0 0 16px;}
-      .rb-fila{display:grid;grid-template-columns:34px 1fr 22px;align-items:center;gap:8px;font-size:12px;color:#6B655C;}
-      .rb-fila i{height:7px;border-radius:999px;background:#EAE6DE;overflow:hidden;}
-      .rb-fila b{display:block;height:100%;background:#E0A82E;border-radius:999px;}
+      .rs-titulo{font-size:16px;font-weight:600;margin:0 0 14px;}
+      .rs{display:flex;align-items:center;gap:26px;}
+      .rs-barras{flex:1;min-width:0;display:grid;gap:8px;}
+      .rs-fila{display:grid;grid-template-columns:12px 1fr;align-items:center;gap:12px;font-size:13px;color:#6B655C;}
+      .rs-fila i{height:8px;border-radius:999px;background:#EAE6DE;overflow:hidden;}
+      .rs-fila b{display:block;height:100%;background:#E0A82E;border-radius:999px;}
+      .rs-nota{flex:none;display:grid;justify-items:center;gap:5px;min-width:104px;}
+      .rs-nota strong{font-size:50px;font-weight:400;line-height:1;}
+      .rs-nota > span:last-child{font-size:13px;color:#6B655C;}
+      .rs-estrellas{position:relative;display:inline-block;line-height:0;}
+      .rs-estrellas > span{display:flex;width:90px;}
+      .rs-estrellas svg{flex:none;width:18px;height:18px;fill:#DDD7CC;}
+      .rs-estrellas .llenas{position:absolute;inset:0 auto 0 0;overflow:hidden;}
+      .rs-estrellas .llenas svg{fill:#E0A82E;}
+      .rs-pie{margin:14px 0 0;font-size:13px;line-height:1.5;color:#6B655C;}
+      .rs-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:fit-content;min-height:46px;margin:18px auto 0;padding:0 22px;border-radius:999px;background:#F1E7CF;color:#171310;font-size:14.5px;font-weight:600;text-decoration:none;transition:background .15s;}
+      .rs-btn:hover{background:#E9DBB8;}
+      .rs-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;}
       .resena-lista{display:flex;flex-direction:column;gap:11px;}
       .resena-card{border:1px solid #E7E3DC;border-radius:13px;padding:14px 15px;background:#F6F4F0;}
       .resena-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;}
@@ -120,19 +128,32 @@
     </div>`;
   }
 
-  // Cuántas hay de cada estrella (5 → 1), con su barra.
-  function barrasHTML(lista){
-    var filas = "";
+  // Estrellas con media estrella (4.5 se ve como 4.5).
+  function estrellasNota(n){
+    var p = "M12 2l3 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.9 21l1.2-6.8-5-4.9 6.9-1z", fila = "";
+    for(var i=0;i<5;i++) fila += '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + p + '"/></svg>';
+    return '<span class="rs-estrellas" role="img" aria-label="' + Number(n).toFixed(1) + ' de 5 estrellas"><span>' + fila + '</span><span class="llenas" style="width:' + (Math.max(0, Math.min(5, n)) / 5 * 100) + '%">' + fila + '</span></span>';
+  }
+  // Barras 5 → 1, la nota grande y cuántas son.
+  function resumenHTML(lista, pie){
+    var total = lista.length, prom = lista.reduce(function(a, r){ return a + Number(r.estrellas); }, 0) / total, barras = "";
     for(var n=5;n>=1;n--){
       var c = lista.filter(function(r){ return Math.round(Number(r.estrellas)) === n; }).length;
-      filas += '<div class="rb-fila"><span>' + n + ' ★</span><i><b style="width:' + Math.round(c / lista.length * 100) + '%"></b></i><span>' + c + '</span></div>';
+      barras += '<div class="rs-fila" aria-label="' + n + ' estrellas: ' + c + '"><span>' + n + '</span><i><b style="width:' + Math.round(c / total * 100) + '%"></b></i></div>';
     }
-    return '<div class="resenas-barras">' + filas + '</div>';
+    return '<div class="rs"><div class="rs-barras">' + barras + '</div><div class="rs-nota"><strong>' + prom.toFixed(1) + '</strong>' + estrellasNota(prom) + '<span>' + total + (total === 1 ? " reseña" : " reseñas") + '</span></div></div>' +
+      (pie ? '<p class="rs-pie">' + pie + '</p>' : "");
+  }
+  // Todas las reseñas aprobadas de la tienda (una sola vez por visita).
+  var tiendaPromesa = null;
+  function resenasTienda(){
+    if(!tiendaPromesa) tiendaPromesa = rpc("resenas_destacadas", { p_limit: 24 }).then(function(d){ return Array.isArray(d) ? d : []; });
+    return tiendaPromesa;
   }
 
-  // ── Reseñas de UN producto (se llama al abrir la vista de producto) ──────────
-  // Siempre sale la sección con el botón para opinar. Si el producto todavía no tiene reseñas, se
-  // muestran las de OTROS productos de la tienda, dichas como tales (nunca se inventan).
+  // ── Calificación en la ficha (se llama al abrir la vista de producto) ──────────
+  // Solo el resumen: barras, nota y botón para opinar. Si el producto todavía no tiene reseñas, se
+  // muestra la calificación general de la tienda, dicha como tal. Los números son siempre reales.
   var pedidoResenas = 0;
   window.renderResenasProducto = async function(codigo){
     inyectarEstilos();
@@ -140,37 +161,11 @@
     if(!cont || !codigo) return;
     cont.innerHTML = "";
     const turno = ++pedidoResenas;
-    const [lista, resumen] = await Promise.all([
-      rpc("resenas_producto", { p_codigo: codigo, p_limit: 20 }),
-      rpc("resenas_resumen", { p_codigo: codigo }),
-    ]);
-    if(turno !== pedidoResenas) return; // ya abrió otro producto
-    if(!Array.isArray(lista)) return;   // sin conexión: no se muestra nada
-    const boton = '<a class="resenas-btn" href="/resena/?p=' + encodeURIComponent(codigo) + '">Escribir una reseña</a>';
-    if(lista.length === 0){
-      const otras = await rpc("resenas_destacadas", { p_limit: 4 });
-      if(turno !== pedidoResenas) return;
-      const hay = Array.isArray(otras) && otras.length > 0;
-      cont.innerHTML = `
-        <section class="resenas">
-          <div class="resenas-cab"><h3>Reseñas</h3>${boton}</div>
-          <p class="resenas-vacio">${estrellasHTML(0)}<span>Este producto todavía no tiene reseñas. ¿Ya lo compró? Sea el primero en opinar.</span></p>
-          ${hay ? '<h4 class="resenas-otras">Clientes que compraron otros productos en HAUSLINE</h4><div class="resena-lista">' + otras.map(function(r){ return cardHTML(r, { mostrarProducto:true }); }).join("") + '</div>' : ""}
-        </section>`;
-      return;
-    }
-    const prom = resumen && resumen.promedio ? resumen.promedio : lista.reduce((a,r)=>a+r.estrellas,0)/lista.length;
-    const total = resumen && resumen.total ? resumen.total : lista.length;
-    cont.innerHTML = `
-      <section class="resenas">
-        <div class="resenas-cab">
-          <h3>Reseñas</h3>
-          <span class="resenas-prom">${estrellasHTML(prom)} <span class="num">${Number(prom).toFixed(1)}</span> <span class="cnt">(${total})</span></span>
-          ${boton}
-        </div>
-        ${lista.length > 1 ? barrasHTML(lista) : ""}
-        <div class="resena-lista">${lista.map(function(r){ return cardHTML(r); }).join("")}</div>
-      </section>`;
+    const [lista, tienda] = await Promise.all([ rpc("resenas_producto", { p_codigo: codigo, p_limit: 100 }), resenasTienda() ]);
+    if(turno !== pedidoResenas || !Array.isArray(lista)) return; // abrió otro producto o no hay conexión
+    const cuerpo = lista.length ? resumenHTML(lista, "") : tienda.length ? resumenHTML(tienda, "Calificación general de HAUSLINE. Este producto todavía no tiene reseñas propias.") : '<p class="rs-pie">Este producto todavía no tiene reseñas. Sea el primero en opinar.</p>';
+    cont.innerHTML = '<section class="resenas"><h3 class="rs-titulo">Reseñas de clientes</h3>' + cuerpo +
+      '<a class="rs-btn" href="/resena/?p=' + encodeURIComponent(codigo) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Escribir una reseña</a></section>';
   };
 
   // ── Sección del inicio: "Clientes que ya compraron con HAUSLINE" ─────────────
