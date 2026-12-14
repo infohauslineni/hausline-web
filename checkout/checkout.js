@@ -240,7 +240,7 @@
     var rows = '<div class="sum-row"><span>Subtotal</span><span class="v">'+usd(o.subtotal)+'</span></div>';
     if(o.descTransfer>0.004) rows += '<div class="sum-row"><span>Descuento</span><span class="v" style="color:var(--ok)">− '+usd(o.descTransfer)+'</span></div>';
     if(o.descuento>0) rows += '<div class="sum-row"><span>Descuento'+(o.cuponCodigo?" ("+esc(o.cuponCodigo)+")":"")+'</span><span class="v" style="color:var(--ok)">− '+usd(o.descuento)+'</span></div>';
-    rows += '<div class="sum-row"><span>Envío'+(ENVINC&&!o.envioIntl&&!o.sinEnvioInc?' por '+esc(ENVINC.empresa):'')+'</span><span class="v">'
+    rows += '<div class="sum-row"><span>Envío</span><span class="v">'
       + (o.envioIntl ? 'A cotizar' : o.faltaDir ? '<em class="sum-falta">Según su dirección</em>' : (ENVINC&&!o.sinEnvioInc) ? '<em class="sum-inc">Gratis</em>' : 'Por coordinar')+'</span></div>';
     var grand = '<div class="sum-grand"><span class="lb">'+(o.parcial?"Anticipo hoy":"Total a pagar")+'</span><span class="amt"><b>'+usd(o.ahora)+'</b><small>≈ '+nio(cordobas(o.ahora))+'</small></span></div>';
     var pill = o.parcial ? '<div style="text-align:right"><span class="sum-pill">'+(o.fijo?'Apartado':'Abono 50%')+' · total '+usd(o.total)+'</span></div>' : '';
@@ -551,19 +551,18 @@
     function avisarCampo(e){
       var i=e.target, n=i&&i.name; if(!/^(nombre|whatsapp|correo|municipio|direccion)$/.test(n||"")) return;
       var f=i.closest(".field"), av=f.querySelector(".campo-mal"), mal=i.value.trim()?problemaCampo(n, i.value, dialSel.d, intlFlag):"";
+      if(n==="correo" && correoCorregido(i.value)) mal=""; // ese aviso (con botón) lo pone correo-sugerencia.js
       if(!mal){ if(av) av.remove(); i.classList.remove("mal"); return; }
       if(e.type==="input" && !av) return;
       if(!av){ av=document.createElement("p"); av.className="campo-mal"; av.setAttribute("role","alert"); f.appendChild(av); }
       av.textContent=mal; i.classList.add("mal");
-      var bien=n==="correo"?correoCorregido(i.value):"";
-      if(bien){ var b=document.createElement("button"); b.type="button"; b.textContent="Sí, corregir"; b.addEventListener("click", function(){ i.value=bien; i.dispatchEvent(new Event("input",{bubbles:true})); i.dispatchEvent(new Event("change",{bubbles:true})); }); av.appendChild(b); }
     }
     ["input","focusout"].forEach(function(ev){ form.addEventListener(ev, avisarCampo); });
     function cotizaHTML(){
       if(!dirOk || intlFlag) return "";
       var dep=form.departamento.value;
       return ENVINC
-        ? '<div class="cotiza"><span class="cotiza-ic">'+ICON.truck+'</span><span class="cotiza-tx"><b>'+esc(ENVINC.empresa)+' a '+esc(dep)+'</b><small>Se lo llevan hasta su casa</small></span><span class="cotiza-p"><b>Gratis</b></span></div>'
+        ? '<div class="cotiza"><span class="cotiza-ic">'+ICON.truck+'</span><span class="cotiza-tx"><b>Envío a '+esc(dep)+'</b><small>Se lo llevan hasta su casa</small></span><span class="cotiza-p"><b>Gratis</b></span></div>'
         : '<div class="cotiza"><span class="cotiza-ic">'+ICON.truck+'</span><span class="cotiza-tx"><b>Envío a '+esc(dep)+'</b><small>Le confirmamos el costo cuando su pedido esté listo</small></span></div>';
     }
     function paso(n){ return $("ck").querySelector('[data-sec="'+n+'"]'); }

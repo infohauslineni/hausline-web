@@ -52,7 +52,7 @@
       + '<div class="campo"><label for="dir">Dirección de entrega</label><input id="dir" autocomplete="street-address" placeholder="Barrio, calle, número de casa y municipio" value="' + esc(String(d.direccion || "").split(" · Ref: ")[0]) + '"></div>'
       + '<div class="campo"><label for="ref">Punto de referencia</label><input id="ref" placeholder="Opcional" value="' + esc(d.referencia || (String(d.direccion || "").split(" · Ref: ")[1] || "")) + '"></div>'
       + resumen(d)
-      + '<p class="nota">' + (c.envio === 0 ? "Se lo enviamos por Cargotrans hasta su casa." : "Si cambia de departamento, el envío se ajusta a la tarifa de ese lugar.") + '</p>'
+      + '<p class="nota">' + (c.envio === 0 ? "Se lo enviamos hasta su casa." : "Si cambia de departamento, el envío se ajusta a la tarifa de ese lugar.") + '</p>'
       + '<div class="error oculto" id="err"></div>'
       + '<button class="btn" id="ok" type="button">Confirmar dirección de entrega</button>'
       + wa(d, "Hola, sobre la entrega de mi pedido", "Prefiero coordinar por WhatsApp");

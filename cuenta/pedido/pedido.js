@@ -168,7 +168,7 @@
     html += '<div class="cta-dir"><div style="display:flex;gap:10px;padding:14px">' + PIN + '<div><b style="display:block;font-weight:600">' + esc(d.nombre) + "</b>" +
       C.lineasDireccion(d).map(function (l) { return '<span class="cta-prod" style="margin:0;white-space:normal">' + esc(l) + "</span>"; }).join("") + "</div></div>" +
       '<div style="position:relative"><div id="mapaEntrega"></div>' + (mapsUrl ? '<a class="cta-mapa-btn" href="' + esc(mapsUrl) + '" target="_blank" rel="noopener noreferrer">Ver en mapa</a>' : "") + "</div></div>" +
-      '<div class="cta-kv" style="margin-top:12px;border-top:0"><span>' + (incluido ? "Envío por Cargotrans" : "Costo de delivery") + "</span><b>" + esc(incluido ? "Gratis" : costo != null ? C.monto(costo) : "A cotizar por WhatsApp") + "</b></div>" +
+      '<div class="cta-kv" style="margin-top:12px;border-top:0"><span>' + (incluido ? "Envío" : "Costo de delivery") + "</span><b>" + esc(incluido ? "Gratis" : costo != null ? C.monto(costo) : "A cotizar por WhatsApp") + "</b></div>" +
       (Number(p.saldo || 0) > 0.01 ? '<div class="cta-kv"><span>Saldo pendiente del pedido</span><b>' + esc(C.monto(p.saldo, p.moneda)) + "</b></div>" : "") +
       '<button type="button" class="cta-btn" id="solicitar" style="margin-top:14px">' + (ent && ent.solicitada_at ? "Volver a solicitar envío" : "Solicitar envío a esta dirección") + "</button>" +
       '<div style="text-align:center;margin-top:18px"><p style="margin:0;font-weight:600;font-size:14px">¿Necesita cambiar su dirección?</p><p class="cta-nota" style="margin-top:2px">Puede actualizarla antes de solicitar el envío.</p>' +

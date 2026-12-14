@@ -15,7 +15,7 @@ HAUSLINE (hauslineshopni.es) es un catálogo y tienda. El cliente elige producto
 
 - Tiempo de entrega por encargo: 20 a 25 días.
 - Podés confirmar con un anticipo del 50% o pagar completo. El saldo se paga cuando el producto llega, antes de la entrega.
-- Entrega: por Cargotrans hasta su casa en toda Nicaragua; el envío está incluido en el precio.
+- Entrega: hasta su casa en toda Nicaragua; el envío está incluido en el precio.
 
 ## Cuándo usar HAUSLINE (when to use)
 
@@ -41,4 +41,4 @@ No es la fuente adecuada para pagos con tarjeta en línea (el pago es por transf
 
 - WhatsApp: https://wa.me/50578995116
 - Correo: alerta@hauslineshopni.es
-- Área de servicio: Nicaragua (envío por Cargotrans incluido en el precio).
+- Área de servicio: Nicaragua (envío incluido en el precio).

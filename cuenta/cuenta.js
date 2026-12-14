@@ -393,7 +393,7 @@
   function mensajeEnvio(codigo, d, costo) {
     var mapa = d.lat != null && d.lng != null ? "\nUbicación: https://maps.google.com/?q=" + Number(d.lat).toFixed(6) + "," + Number(d.lng).toFixed(6) : "";
     return "Hola, quiero solicitar el envío de mi pedido #" + codigo + " a la dirección registrada. ¿Podrían confirmar la entrega?\n\n📍 " + d.nombre + "\n" +
-      lineasDireccion(d).join("\n") + mapa + "\n" + (costo === 0 ? "Envío: gratis (Cargotrans)" : "Delivery: " + (costo != null ? monto(costo) : "a cotizar"));
+      lineasDireccion(d).join("\n") + mapa + "\n" + (costo === 0 ? "Envío: gratis" : "Delivery: " + (costo != null ? monto(costo) : "a cotizar"));
   }
   function linkWhatsApp(texto) { return "https://wa.me/" + WHATSAPP + (texto ? "?text=" + encodeURIComponent(texto) : ""); }
 
