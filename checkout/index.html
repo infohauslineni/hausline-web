@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script src="/anti-marco.js?v=20261105a"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests; default-src 'self'; script-src 'self' https://apis.google.com https://connect.facebook.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://xgdijumnmaqfirmckugw.supabase.co https://hauslineshopni.es https://www.google.com https://ssl.gstatic.com https://www.facebook.com; font-src 'self' data:; connect-src 'self' https://epslwaxjemlysqtubbfu.supabase.co https://xgdijumnmaqfirmckugw.supabase.co https://apis.google.com https://www.google.com https://connect.facebook.net https://www.facebook.com; frame-src https://apis.google.com https://www.google.com https://www.facebook.com; base-uri 'self'; form-action 'self' https://www.facebook.com; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests; default-src 'self'; script-src 'self' https://apis.google.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://xgdijumnmaqfirmckugw.supabase.co https://hauslineshopni.es https://www.google.com https://ssl.gstatic.com https://www.facebook.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://epslwaxjemlysqtubbfu.supabase.co https://xgdijumnmaqfirmckugw.supabase.co https://apis.google.com https://www.google.com https://connect.facebook.net https://www.facebook.com; frame-src https://apis.google.com https://www.google.com https://www.facebook.com; base-uri 'self'; form-action 'self' https://www.facebook.com; object-src 'none'">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
   <title>Finalizar compra · HAUSLINE</title>
@@ -306,7 +306,7 @@
     .conf-check.pend{ background:var(--accent); box-shadow:0 0 0 8px var(--accent-soft); }
     .conf-hint{ font-size:12px; color:var(--ink-2); margin:16px 0 0; } .conf-hint b{ font-family:var(--mono); color:var(--ink); }
     /* Línea de estados del pedido */
-    .tl{ display:flex; flex-direction:column; }
+    .tl{ display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:0; }
     .tl-step{ display:flex; gap:14px; align-items:flex-start; position:relative; padding-bottom:18px; }
     .tl-step:last-child{ padding-bottom:0; }
     .tl-step::before{ content:""; position:absolute; left:13px; top:26px; bottom:0; width:2px; background:var(--line-2); }
@@ -400,11 +400,11 @@
     <div id="ck"><div class="load"><div class="spin"></div>Cargando…</div></div>
   </main>
   <div class="toast" id="toast"></div>
-  <script src="/idioma.js?v=20261213b"></script>
+  <script src="/idioma.js?v=20261213c"></script>
   <script src="../meta-pixel.js"></script>
   <script src="../salud.js?v=20261106b"></script>
   <script src="../config.js?v=20261213f"></script>
-  <script src="./checkout.js?v=20261213h"></script>
+  <script src="./checkout.js?v=20261213i"></script>
 <script src="../correo-sugerencia.js?v=20261007a"></script>
 </body>
 </html>

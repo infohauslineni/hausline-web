@@ -387,7 +387,7 @@
     if(nombre==="Nicaragua"){
       var d=form.departamento?form.departamento.value:"", dn=form.direccion?form.direccion.value.trim():"", rn=form.ref?form.ref.value.trim():"";
       var mu=form.municipio?form.municipio.value.trim():"", malDir=problemaCampo("direccion",dn), malMu=problemaCampo("municipio",mu);
-      return { ok:!!d&&!malDir&&!malMu, pais:nombre, ciudad:d, municipio:mu, direccion:[dn?(dn+(mu?", "+mu:"")):"", rn?("Ref: "+rn):""].filter(Boolean).join(" · ")||null, intl:false, err:!d?"Elija su departamento.":malMu||malDir };
+      return { ok:!!d&&!malDir&&!malMu, pais:nombre, ciudad:d, municipio:mu, direccion:[dn?(dn+(mu&&mu.toLowerCase()!==d.toLowerCase()?", "+mu:"")):"", rn?("Ref: "+rn):""].filter(Boolean).join(" · ")||null, intl:false, err:!d?"Elija su departamento.":malMu||malDir };
     }
     var ci=form.ciudad?form.ciudad.value.trim():"", di=form.direccion?form.direccion.value.trim():"";
     var est=form.estado?form.estado.value.trim():"", cp=form.cp?form.cp.value.trim():"", ref=form.ref?form.ref.value.trim():"";
@@ -1065,6 +1065,7 @@
     function pintar(items){
       var r=estadosConf(items); var confirmado=r.confirmado;
       var esTarjeta=(items||[]).some(function(s){ return s.metodo_pago==="tarjeta"; });
+      var yaEnvio=(items||[]).some(function(s){ return s.comprobante; });
       var montoAhora=(items||[]).reduce(function(t,s){ return t+(Number(s.abono)||0); },0);
       if(r.cancelado){
         $("ck").innerHTML='<div class="conf">'
@@ -1081,13 +1082,13 @@
       $("ck").innerHTML='<div class="conf">'
         + '<div class="conf-check'+(confirmado?"":" pend")+'">'+ICON.check+'</div>'
         + '<h1 class="conf-h">'+(confirmado?"¡Pago confirmado!":"¡Pedido recibido!")+'</h1>'
-        + '<p class="conf-p">'+(confirmado?"Su pago fue confirmado y su pedido ya está en proceso.":esTarjeta?"Gracias por su compra. Le enviamos por WhatsApp el link para pagar con su tarjeta ("+usd(montoAhora)+").":"Gracias por su compra. Estamos verificando su pago; le confirmamos por WhatsApp.")+'</p>'
+        + '<p class="conf-p">'+(confirmado?"Su pago fue confirmado y su pedido ya está en proceso.":esTarjeta?"Gracias por su compra. Le enviamos por WhatsApp el link para pagar con su tarjeta ("+usd(montoAhora)+").":"Gracias por su compra. Estamos verificando su pago; le avisamos a su correo cuando quede confirmado.")+'</p>'
         + '<div class="conf-code"><span class="lb">Número de orden</span><b>'+esc(codigo)+'</b><button class="copy" data-copy="'+esc(codigo)+'" data-msg="¡Número copiado!">Copiar número</button></div>'
         + '<div class="panel" style="margin-top:22px;text-align:left"><h3 class="panel-h" style="margin-bottom:14px">Estado de su pedido</h3>'+timelineHTML(r.estados)+'</div>'
         + '<p class="conf-hint">Guarde su número de orden <b>'+esc(codigo)+'</b>: lo necesita para consultar su pedido.</p>'
         + (confirmado ? '' : esTarjeta
             ? '<a class="btn btn-wa" style="margin-top:8px" href="'+waTarjeta(codigo, montoAhora, null)+'" target="_blank" rel="noopener noreferrer">'+ICON.wa+' Solicitar mi link de pago</a>'
-            : '<a class="btn" style="margin-top:8px" href="/checkout/?c='+encodeURIComponent(codigo)+'&paso=pago">Ver cuentas para pagar</a>')
+            : yaEnvio ? '' : '<a class="btn" style="margin-top:8px" href="/checkout/?c='+encodeURIComponent(codigo)+'&paso=pago">Ver cuentas para pagar</a>')
         + '<a class="btn btn-wa" style="margin-top:10px" href="'+ayuda+'" target="_blank" rel="noopener noreferrer">'+ICON.wa+' Escríbanos por WhatsApp</a>'
         + '<a class="btn btn-ghost" style="margin-top:10px" href="/">Volver a la tienda</a>'
         + '</div>';

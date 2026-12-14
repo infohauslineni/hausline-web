@@ -20,7 +20,9 @@
   var codigo = limpiar(C.param("c") || C.param("codigo") || "");
   var actual = null; // último pedido pintado (para refrescar solo si cambió)
 
-  function limpiar(v) { return String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8); }
+  function limpiar(v) { return String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 12); }
+  // Antes de confirmarse el pago, el cliente solo tiene su número de orden (SOL-0000): ese se ve en el checkout.
+  function ordenSol(v) { var m = /^SOL(\d{3,9})$/.exec(v); return m ? "/checkout/?c=SOL-" + m[1] + "&paso=confirmacion" : ""; }
   function valido(v) { return /^HS\d{6}$/.test(v); }
 
   /* ---------------- Etapas que ve el cliente (espejo del seguimiento anterior) ---------------- */
@@ -215,11 +217,11 @@
   /* ---------------- Vistas ---------------- */
   function buscador(valor) {
     return '<form id="buscar" class="seg-buscar" autocomplete="off">' +
-      '<input class="cta-input" id="codigo" value="' + esc(valor || "") + '" placeholder="Ej: HS483682" aria-label="Código del pedido" autocapitalize="characters" spellcheck="false" maxlength="8">' +
+      '<input class="cta-input" id="codigo" value="' + esc(valor || "") + '" placeholder="Ej: HS483682" aria-label="Código del pedido" autocapitalize="characters" spellcheck="false" maxlength="13">' +
       '<button class="cta-btn auto" type="submit">Rastrear</button></form>';
   }
   function noEncontrado(cod) {
-    return '<div class="seg-alerta"><b>No encontramos un pedido con ' + (cod ? "el código " + esc(cod) : "ese código") + '.</b><span>Verifique que esté bien escrito (HS + 6 números) o escríbanos por WhatsApp.</span></div>';
+    return '<div class="seg-alerta"><b>No encontramos un pedido con ' + (cod ? "el código " + esc(cod) : "ese código") + '.</b><span>Verifique que esté bien escrito (HS o SOL y sus números) o escríbanos por WhatsApp.</span></div>';
   }
   function inicio(msgError) {
     var rec = recientes().slice(0, 5);
@@ -229,7 +231,7 @@
       '<h1 class="cta-h1">¿Dónde está su pedido?</h1>' +
       '<p class="cta-sub">Ingrese el código que recibió al confirmar su compra y siga su pedido paso a paso. Sin cuenta, sin contraseñas.</p>' +
       '<div style="margin-top:22px">' + buscador(codigo) + "</div>" + (msgError || "") +
-      '<p class="cta-nota" style="margin-top:10px">Su código empieza con <b>HS</b> y tiene 6 números.</p></div>' +
+      '<p class="cta-nota" style="margin-top:10px">Use su código <b>HS</b> o su número de orden <b>SOL</b>.</p></div>' +
       (rec.length ? '<section class="cta-sec"><h2 class="cta-sec-h">Sus pedidos en este teléfono</h2><div class="cta-card">' +
         rec.map(function (x) { return '<a class="seg-fila" href="/pedido/?c=' + encodeURIComponent(x.codigo) + '"><b>' + esc(x.codigo) + '</b><span aria-hidden="true">›</span></a>'; }).join("") + "</div></section>" : "") +
       '<section class="cta-sec"><div class="cta-card cta-pad"><p style="margin:0;font-weight:600">¿Tiene cuenta en HAUSLINE?</p><p class="cta-nota" style="margin-top:4px">Entre a Mi cuenta para ver todos sus pedidos juntos desde cualquier teléfono.</p><a class="cta-btn linea" style="margin-top:12px" href="/cuenta/">Ir a Mi cuenta</a></div></section>';
@@ -243,6 +245,7 @@
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       var c = limpiar(inp.value);
+      if (ordenSol(c)) { location.href = ordenSol(c); return; }
       if (!valido(c)) { var prev = f.parentNode.parentNode.querySelector(".seg-alerta"); if (prev) prev.remove(); f.insertAdjacentHTML("afterend", noEncontrado(c)); return; }
       location.href = "/pedido/?c=" + encodeURIComponent(c);
     });
@@ -437,6 +440,7 @@
   }
 
   if (!codigo) { inicio(); return; }
+  if (ordenSol(codigo)) { location.replace(ordenSol(codigo)); return; }
   if (!valido(codigo)) { inicio(noEncontrado(codigo)); return; }
   cargar(false).then(function () {
     // Cambios hechos en el panel aparecen solos (cada minuto, con la pestaña visible).
