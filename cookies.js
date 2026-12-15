@@ -80,7 +80,7 @@
         li("💱", "Dólares o córdobas",
           'Puede ver los precios en <em>US$</em> o <em>C$</em> con el botón de moneda en la parte de arriba.') +
         li("🛒", "Los pedidos se hacen aquí",
-          'Encargue directamente desde la web. Atención al cliente: <span class="hl-aviso__tel">' + TEL_ATENCION + '</span>.') +
+          'Encargue directamente desde la web. Atención al cliente por WhatsApp: <span class="hl-aviso__tel">' + TEL_ATENCION + '</span>. No recibimos llamadas, solo mensajes por WhatsApp o correo.') +
       '</ul>' +
       '<p class="hl-aviso__cookies">🍪 Usamos cookies necesarias para que el sitio funcione. <a href="/privacidad.html">Más información</a>.</p>' +
       '<button type="button" class="hl-aviso__btn">Entendido, entrar</button>';
