@@ -458,7 +458,14 @@
     }
     function totalCon(m){ var antes=metodo; metodo=m; var t=calc(); metodo=antes; return (pago==="50" && m!=="tarjeta" && !intlFlag) ? t.anticipo : t.total; }
     // Opciones de "¿Cuánto paga ahora?" según el método: con tarjeta solo el total.
+    // Sin nada que elegir (otro país, tarjeta o entrega inmediata): no se muestra la pregunta;
+    // queda la opción oculta para que el pedido se cree con pago completo.
+    var PREG='<p class="label" style="margin:18px 0 8px">¿Cuánto paga ahora?</p>';
     function pagoTilesHTML(){
+      if(intlFlag || metodo==="tarjeta" || inmediataPend(pend)) return '<div class="tiles" data-pago hidden><button type="button" class="tile sel" data-p="total"></button></div>';
+      return PREG+pagoTilesOpc();
+    }
+    function pagoTilesOpc(){
       if(inmediataPend(pend)) return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Entrega inmediata: ya está en Nicaragua</small></button></div>';
       if(metodo==="tarjeta") return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Con tarjeta se paga el total del pedido</small></button></div>';
       if(intlFlag) return '<div class="tiles" data-pago><button type="button" class="tile sel" data-p="total"><b>Pago completo</b><small>Los envíos fuera de Nicaragua se pagan completos</small></button></div>';
@@ -474,7 +481,7 @@
           + '<span class="pm-precio"><b>'+usd(monto)+'</b>'+(extra||'')+'</span></button>';
       }
       // Fuera de Nicaragua solo se cobra con link de pago (tarjeta): no se ofrece transferencia.
-      if(intlFlag) return '<div class="pm-grid" data-metodo>'+card("tarjeta", "Tarjeta de crédito o débito", 'Le enviamos un link de pago seguro por WhatsApp', ta, '')+'</div>'
+      if(intlFlag) return '<div class="pm-grid" data-metodo><div class="pm sel pm-fijo" data-m="tarjeta"><span class="pm-txt"><b>Pago con tarjeta (link de pago)</b><small>Le enviamos el link de pago seguro por WhatsApp. Se paga el total.</small>'+LOGOS+'</span><span class="pm-precio"><b>'+usd(ta)+'</b></span></div></div>'
         + '<p class="pm-nota">Para envíos fuera de Nicaragua el pago es solo con link de pago (tarjeta). No aceptamos '+esc(TARJ.noAcepta)+'.</p>';
       return '<div class="pm-grid" data-metodo>'
         + card("transferencia", "Transferencia bancaria", "Le damos las cuentas en el siguiente paso", tr, pct>0 ? '<em class="pm-off">'+pct+'% OFF</em>' : '')
@@ -534,7 +541,6 @@
       +     '<h2 class="panel-h paso-h"><span class="paso-n">3</span>Forma de pago</h2>'
       +     (TARJ ? '<div data-metodos-box>'+metodoTilesHTML()+'</div>' : '<p class="panel-sub">Pago por transferencia. En el siguiente paso ve las cuentas.</p>')
       +     '<div data-tras-metodo'+(elegido?'':' hidden')+'>'
-      +       '<p class="label" style="margin:18px 0 8px">¿Cuánto paga ahora?</p>'
       +       '<div data-pago-box>'+pagoTilesHTML()+'</div>'
       +       '<div class="field"><label class="label">Código de descuento</label><div data-cupon>'+cuponHTML()+'</div></div>'
       +       '<div class="err" data-err hidden></div>'
@@ -660,7 +666,7 @@
       var f=$("ck").querySelector("[data-metodo-fijo]"); if(f) f.hidden=true;
       var bx=$("ck").querySelector("[data-metodos-box]"); if(bx) bx.hidden=false;
     }
-    function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] .pm").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); elegido=true; refrescarMetodo(); revisarPasos(); }); }); }
+    function wireMetodo(){ $("ck").querySelectorAll("[data-metodo] button.pm").forEach(function(b){ b.addEventListener("click", function(){ metodo=b.getAttribute("data-m"); elegido=true; refrescarMetodo(); revisarPasos(); }); }); }
     wireMetodo();
     { var cm=$("ck").querySelector("[data-cambiar-metodo]"); if(cm) cm.addEventListener("click", function(){ var f=$("ck").querySelector("[data-metodo-fijo]"); if(f) f.hidden=true; var bx=$("ck").querySelector("[data-metodos-box]"); if(bx) bx.hidden=false; }); }
     wirePago();
