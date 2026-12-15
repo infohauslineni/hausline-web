@@ -31,12 +31,15 @@
     var envio = d.costo_envio != null ? Number(d.costo_envio) : null, saldo = Number(d.saldo) || 0, bodega = Number(d.bodega) || 0;
     return { envio: envio, saldo: saldo, bodega: bodega, total: Math.round((saldo + (envio || 0) + bodega) * 100) / 100 };
   }
+  // Retiro en tienda (lo marca el panel): no hay envío ni dirección que confirmar.
+  function retiro(d){ return /^retira en/i.test(String(d.direccion || "")); }
+  function lugarTxt(d){ return [String(d.direccion || "").split(" · Ref: ")[0].replace(/^retira en /i, ""), d.departamento].filter(Boolean).join(", "); }
   function resumen(d){
     var c = cuenta(d);
     return '<div class="resumen">'
       + (c.saldo > 0.01 ? '<div class="fila"><span>Saldo del pedido</span><b>' + us(c.saldo) + '</b></div>' : '<div class="fila"><span>Pedido</span><b>Pagado ✓</b></div>')
       + (c.bodega > 0 ? '<div class="fila"><span>Bodega (US$5 por día)</span><b>' + us(c.bodega) + '</b></div>' : '')
-      + '<div class="fila"><span>Envío</span>' + (c.envio === 0 ? '<b class="gratis">Gratis</b>' : '<b>' + (c.envio != null ? us(c.envio) : "A cotizar") + '</b>') + '</div>'
+      + (retiro(d) ? '<div class="fila"><span>Retiro en tienda</span><b class="gratis">Sin costo</b></div>' : '<div class="fila"><span>Envío</span>' + (c.envio === 0 ? '<b class="gratis">Gratis</b>' : '<b>' + (c.envio != null ? us(c.envio) : "A cotizar") + '</b>') + '</div>')
       + '<div class="fila total"><span>Total a pagar</span><b>' + us(c.total) + ' · ' + cs(d, c.total) + '</b></div></div>';
   }
   function wa(d, texto, rotulo){ return '<a class="btn sec" href="https://wa.me/' + WA + '?text=' + encodeURIComponent(texto + " " + d.codigo) + '" target="_blank" rel="noopener">' + rotulo + '</a>'; }
@@ -76,7 +79,7 @@
     var c = cuenta(d), archivo = null;
     caja.innerHTML =
       '<p class="kicker">Pedido ' + esc(d.codigo) + '</p><h1>Pague y suba su comprobante</h1>'
-      + '<p class="sub">Se lo enviamos a <b>' + esc([String(d.direccion || "").split(" · Ref: ")[0], d.departamento].filter(Boolean).join(", ")) + '</b>. <button class="enlace" id="cambiar" type="button">Cambiar dirección</button></p>'
+      + (retiro(d) ? '<p class="sub">Lo retira en <b>' + esc(lugarTxt(d)) + '</b>, sin costo de envío.</p>' : '<p class="sub">Se lo enviamos a <b>' + esc([String(d.direccion || "").split(" · Ref: ")[0], d.departamento].filter(Boolean).join(", ")) + '</b>. <button class="enlace" id="cambiar" type="button">Cambiar dirección</button></p>')
       + resumen(d)
       + '<h2>1. Transfiera a una de estas cuentas</h2><div id="cuentas"><p class="nota">Cargando cuentas…</p></div>'
       + '<h2>2. Suba la foto del comprobante</h2>'
@@ -84,7 +87,7 @@
       + '<div class="error oculto" id="err"></div>'
       + '<button class="btn" id="enviar" type="button" disabled>Enviar comprobante</button>'
       + wa(d, "Hola, sobre el pago de mi pedido", "Tengo una duda");
-    document.getElementById("cambiar").addEventListener("click", function(){ vistaDireccion(d); });
+    var cb = document.getElementById("cambiar"); if(cb) cb.addEventListener("click", function(){ vistaDireccion(d); });
     rpc("cuentas_pago_publicas", {}).then(function(r){ return r && r.cuentas && r.cuentas.length ? r.cuentas : (typeof HAUSLINE_CUENTAS !== "undefined" ? HAUSLINE_CUENTAS : []); }, function(){ return typeof HAUSLINE_CUENTAS !== "undefined" ? HAUSLINE_CUENTAS : []; }).then(function(lista){
       var z = document.getElementById("cuentas"); if(!z) return;
       z.innerHTML = lista.map(function(x){
@@ -119,16 +122,17 @@
 
   function vistaListo(d){
     var c = cuenta(d);
-    var texto = d.comprobante ? "Recibimos su comprobante. Lo revisamos y le enviamos su pedido a la dirección que confirmó."
+    var texto = d.comprobante ? (retiro(d) ? "Recibimos su comprobante. Lo revisamos y le avisamos cuando pueda pasar a retirarlo." : "Recibimos su comprobante. Lo revisamos y le enviamos su pedido a la dirección que confirmó.")
       : d.paga_al_recibir ? "Usted paga al recibir: " + us(c.total) + " (" + cs(d, c.total) + ")."
       : c.total > 0.01 ? "Total a pagar: " + us(c.total) + " (" + cs(d, c.total) + "). Le escribimos por WhatsApp para coordinar." : "No tiene que pagar nada más.";
     caja.innerHTML = '<div class="ok"><div class="icono">✅</div><h1>¡Listo, gracias!</h1><p class="sub">' + esc(texto) + '</p>'
-      + '<p class="sub" style="margin-top:8px"><b>' + esc([String(d.direccion || "").split(" · Ref: ")[0], d.departamento].filter(Boolean).join(", ")) + '</b></p>'
-      + '<button class="btn sec" id="cambiar" type="button">Cambiar dirección</button><a class="btn sec" href="/">Seguir viendo la tienda</a></div>';
-    document.getElementById("cambiar").addEventListener("click", function(){ vistaDireccion(d); });
+      + '<p class="sub" style="margin-top:8px">' + (retiro(d) ? 'Retira en: ' : '') + '<b>' + esc(retiro(d) ? lugarTxt(d) : [String(d.direccion || "").split(" · Ref: ")[0], d.departamento].filter(Boolean).join(", ")) + '</b></p>'
+      + (retiro(d) ? '' : '<button class="btn sec" id="cambiar" type="button">Cambiar dirección</button>') + '<a class="btn sec" href="/">Seguir viendo la tienda</a></div>';
+    var cb = document.getElementById("cambiar"); if(cb) cb.addEventListener("click", function(){ vistaDireccion(d); });
   }
 
   cargar(function(d){
+    if(retiro(d)){ if(!d.comprobante && d.puede_pagar) vistaPago(d); else vistaListo(d); return; }
     if(d.confirmada && d.comprobante) vistaListo(d);
     else if(d.confirmada && d.puede_pagar) vistaPago(d);
     else vistaDireccion(d);
